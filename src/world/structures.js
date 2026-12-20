@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, MAT, glowMat, tileTexture, carpetTexture, glowTexture } from '../core/builder.js';
 import { plazaMosaic, frieze, ribs, pendantLights } from './ornament.js';
-import { makeLabel, makeBeam } from '../engine/fx.js';
+import { makeLabel, makeBeam, nearFade } from '../engine/fx.js';
 import { lerp, smoothstep, toAr } from '../core/utils.js';
 import { L, STAGE_SITES, IMAN_IDS } from './layout.js';
 import { PACK } from '../pack/config.js';
@@ -119,12 +119,17 @@ export function buildMonument(world) {
     columns.push({ shaftMat, bandMat, label, beam, flame, fh, k: 0, target: 0 });
     world.colliders.push({ x: L.plaza.x + x, z: L.plaza.z + z, r: 1.6 });
   }
-  b.cyl(13, 13, 1.4, C.CREAM2, 0, FY + 13.58, 0, 96, true);
+  // السقف الحلقي في Mesh مستقل بلا ظل حتى لا يعتّم أرض الساحة، وظلال الأعمدة باقية.
+  const rb = new Builder();
+  rb.cyl(13, 13, 1.4, C.CREAM2, 0, FY + 13.58, 0, 96, true);
   frieze(g, 11, FY + 13.58, 0, 34, 1.46);
   for (const y of [12.86, 14.31]) {
-    b.add(new THREE.RingGeometry(10.92, 13.08, 96), C.CREAM, 0, FY + y, 0, y < 13 ? Math.PI / 2 : -Math.PI / 2);
-    for (const r of [11, 13]) b.torus(r, 0.12, C.GOLD, 0, FY + y, 0, Math.PI / 2, 96);
+    rb.add(new THREE.RingGeometry(10.92, 13.08, 96), C.CREAM, 0, FY + y, 0, y < 13 ? Math.PI / 2 : -Math.PI / 2);
+    for (const r of [11, 13]) rb.torus(r, 0.12, C.GOLD, 0, FY + y, 0, Math.PI / 2, 96);
   }
+  const roofMesh = rb.mesh(MAT.flat, false);
+  roofMesh.castShadow = false; roofMesh.receiveShadow = true;
+  g.add(roofMesh);
   frieze(g, 13.04, FY + 13.58, 0, 40);
   pendantLights(world, g, b, FY);
 
@@ -154,9 +159,10 @@ export function buildMonument(world) {
   const topBeam = makeBeam(0xfff2c0, 160, 2.2); topBeam.position.y = FY + 26; topBeam.visible = false; g.add(topBeam);
 
   // steles
+  const steleLabels = [];
   for (const [sx, txt] of [[-9, PACK.plaza.steles[0]], [9, PACK.plaza.steles[1]]]) {
     b.box(5.2, 2.9, 0.6, C.CREAM2, sx, 1.45, 26.5); b.box(5.6, 0.35, 0.9, C.GOLD, sx, 3.05, 26.5); b.box(5.6, 0.4, 0.9, C.STONE2, sx, 0.2, 26.5);
-    addLabel(g, txt, sx, 1.75, 26.9, { scale: 0.62, size: 40, plain: true, color: '#5a3d0c', shadow: 'rgba(255,255,255,.5)' });
+    steleLabels.push(addLabel(g, txt, sx, 1.75, 26.9, { scale: 0.62, size: 40, plain: true, color: '#5a3d0c', shadow: 'rgba(255,255,255,.5)' }));
     world.colliders.push({ x: L.plaza.x + sx, z: L.plaza.z + 26.5, hw: 2.8, hd: 0.5, rot: 0 });
   }
 
@@ -195,7 +201,12 @@ export function buildMonument(world) {
       for (const { label, k } of signs) {
         const distance = label.position.distanceTo(cameraPosLocal);
         label.visible = show && distance < 31;
-        if (label.visible) label.material.opacity = (0.78 + 0.22 * k) * (1 - smoothstep(20, 31, distance));
+        if (label.visible) label.material.opacity = (0.78 + 0.22 * k) * (1 - smoothstep(20, 31, distance)) * nearFade(distance);
+      }
+      for (const label of steleLabels) {
+        const distance = label.position.distanceTo(cameraPosLocal);
+        label.material.opacity = nearFade(distance);
+        label.visible = label.material.opacity > 0.01;
       }
     },
     setProgress(islam, iman) {
@@ -610,6 +621,7 @@ export function buildGarden(world) {
 // ═════════════════════════ Sign posts at the plaza ═════════════════════════
 export function buildSigns(world) {
   const g = new THREE.Group();
+  world.signLabels = [];
   const b = new Builder();
   const signs = [['المرصد · قريبًا', L.shahada], ['مختبر المواد · قريبًا', L.salah], ['حديقة الحياة · قريبًا', L.zakat], ['واحة الماء والطقس', L.sawm], ['وادي الأرض · قريبًا', L.miqat], ['حديقة الفيزياء · قريبًا', L.garden]];
   for (const [name, p] of signs) {
@@ -617,7 +629,7 @@ export function buildSigns(world) {
     const sx = L.plaza.x + Math.sin(a + 0.09) * 37, sz = L.plaza.z + Math.cos(a + 0.09) * 37;
     const y = world.heightAt(sx, sz);
     b.cyl(0.09, 0.13, 3.2, C.WOOD, sx, y + 1.6, sz, 6);
-    addLabel(g, name, sx, y + 3.9, sz, { scale: 1.0 });
+    world.signLabels.push(addLabel(g, name, sx, y + 3.9, sz, { scale: 1.0 }));
     world.colliders.push({ x: sx, z: sz, r: 0.3 });
   }
   g.add(b.mesh(MAT.flat));

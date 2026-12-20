@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from '../engine/sky.js';
-import { Particles, fxTime, makeMarker, makeOrb, makeLabel } from '../engine/fx.js';
+import { Particles, fxTime, makeMarker, makeOrb, makeLabel, nearFade } from '../engine/fx.js';
 import { World } from '../world/world.js';
 import { Input } from '../core/input.js';
 import { AudioSys } from '../core/audio.js';
@@ -725,6 +725,11 @@ export class Game {
     else this.player.updateCamera(dt, this.camera);
 
     if (this.world.monument) this.world.monument.updateLabels(this.camera.position, this.mode !== 'menu');
+    for (const label of this.world.signLabels || []) {
+      const d = this.camera.position.distanceTo(label.position);
+      label.material.opacity = nearFade(d);
+      label.visible = this.mode !== 'menu' && label.material.opacity > 0.01;
+    }
     this.updateNav();
     if (this.mode !== 'menu' && this.frameN % 4 === 0) ui.drawMinimap();
     if (this.mode === 'stage' && this._mission && this.frameN % 300 === 0) {

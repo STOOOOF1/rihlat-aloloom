@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { glowTexture, MAT } from '../core/builder.js';
+import { smoothstep } from '../core/utils.js';
 
 export const fxTime = { value: 0 };
 const FONT = '"Cairo","Segoe UI",Tahoma,sans-serif';
@@ -43,6 +44,9 @@ function paintLabel(canvas, text, o) {
   lines.forEach((l, i) => g.fillText(l, canvas.width / 2, pad + lh * (i + 0.5)));
   return { w: canvas.width, h: canvas.height };
 }
+
+/** تلاشي اللافتة عند قرب الكاميرا حتى لا تحجب الشاشة: 0 عند 2.5م فأقل، و1 عند 6م فأكثر. */
+export function nearFade(distance) { return smoothstep(2.5, 6, distance); }
 
 /** Billboard text label (Arabic aware). o.scale = world units per 100px. */
 export function makeLabel(text, o = {}) {

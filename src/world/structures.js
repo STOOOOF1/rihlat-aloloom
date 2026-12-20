@@ -532,7 +532,7 @@ export function buildOasis(world) {
     const hh = 0.9 + ((i * 37) % 10) / 12;
     b.cyl(0.02, 0.04, hh, 0x5f9a3c, rx, world.heightAt(rx, rz) - h + hh / 2, rz, 4);
   }
-  addLabel(g, 'واحة رمضان', A.x + 20, 4.6, A.z - 6, { scale: 1.1 });
+  addLabel(g, 'واحة الماء والطقس', A.x + 20, 4.6, A.z - 6, { scale: 1.1 });
   b.cyl(0.09, 0.12, 3.6, C.WOOD, A.x + 20, 1.8, A.z - 6, 6);
 
   g.add(b.mesh(MAT.flat));
@@ -611,7 +611,7 @@ export function buildGarden(world) {
 export function buildSigns(world) {
   const g = new THREE.Group();
   const b = new Builder();
-  const signs = [['قمة التوحيد', L.shahada], ['قرية المسجد', L.salah], ['سوق الخير', L.zakat], ['واحة رمضان', L.sawm], ['وادي المناسك', L.miqat], ['حديقة الإيمان', L.garden]];
+  const signs = [['المرصد · قريبًا', L.shahada], ['مختبر المواد · قريبًا', L.salah], ['حديقة الحياة · قريبًا', L.zakat], ['واحة الماء والطقس', L.sawm], ['وادي الأرض · قريبًا', L.miqat], ['حديقة الفيزياء · قريبًا', L.garden]];
   for (const [name, p] of signs) {
     const a = Math.atan2(p.x - L.plaza.x, p.z - L.plaza.z);
     const sx = L.plaza.x + Math.sin(a + 0.09) * 37, sz = L.plaza.z + Math.cos(a + 0.09) * 37;

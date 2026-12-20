@@ -66,6 +66,7 @@ export const STAGE_SITES = {
   salah: { x: 196, z: 46 },
   zakat: { x: 96, z: 150 },
   sawm: { x: -66, z: 148 },
+  water: { x: -66, z: 148 },
   hajj: { x: -100, z: -36 },
 };
 // six gates of faith arranged around the garden centre

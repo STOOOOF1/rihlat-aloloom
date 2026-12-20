@@ -15,15 +15,11 @@ import { UI } from '../ui/ui.js';
 import { STAGE_ORDER, STAGE_INFO, T, PEARLS, pickQuiz } from './content.js';
 import { STAGE_SITES, L } from '../world/layout.js';
 import { ABORT } from './stage.js';
-import { ShahadaStage, SalahStage, ZakatStage, SawmStage, HajjStage } from './stages_islam.js';
-import { AllahStage, MalaikaStage, KutubStage, RusulStage, AkhirahStage, QadarStage } from './stages_iman.js';
+import { WaterStage } from './stages_science.js';
 import { mulberry32, damp, smoothstep, toAr, clamp } from '../core/utils.js';
 import { PACK } from '../pack/config.js';
 
-const STAGES = {
-  shahada: ShahadaStage, salah: SalahStage, zakat: ZakatStage, sawm: SawmStage, hajj: HajjStage,
-  allah: AllahStage, malaika: MalaikaStage, kutub: KutubStage, rusul: RusulStage, akhirah: AkhirahStage, qadar: QadarStage,
-};
+const STAGES = { water: WaterStage };
 const SAVE_KEY = PACK.saveKey;
 const DEF = { name: '', kind: 'boy', diff: 0, quality: null, sound: true, stars: {}, pearls: [], seenIntro: false, finale: false, pos: null };
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));

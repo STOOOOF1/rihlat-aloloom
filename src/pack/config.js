@@ -1,77 +1,68 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// حزمة المادة (Subject Pack) — هوية اللعبة في مكان واحد.
-//
-// المحرك (الجزيرة، الحركة، الطيران بالحمامة، الواجهة، أنماط اللعب) ثابت،
-// وكل مادة جديدة تغيّر هذا الملف + src/game/content.js + ملفات المراحل فقط.
-// القيم الحالية هي هوية «رحلة النور» كما هي، دون أي تغيير في السلوك.
-// راجع docs/TEMPLATE.md لخطوات صناعة مادة جديدة.
-// ─────────────────────────────────────────────────────────────────────────────
+// حزمة مادة العلوم — «رحلة العلوم — جزيرة الاكتشاف»
+// مبنية من قالب جزيرة المعرفة؛ راجع docs/TEMPLATE.md.
 export const PACK = {
-  id: 'noor',
-  title: 'رحلة النور',
-  subtitle: 'أركان الإسلام وأركان الإيمان',
-  menuTop: 'بسم الله الرحمن الرحيم',
-  menuSubtitle: 'مغامرة ثلاثية الأبعاد لتعلّم أركان الإسلام وأركان الإيمان',
-  islandName: 'جزيرة الأركان',
-  plazaName: 'ساحة الأركان',
-  companionName: 'سِراج',
-  companionHelp: 'اتبع الفانوس «سِراج» والسهم الذهبي إلى عمود النور، ثم ابدأ التحدّي.',
-  heroName: 'بطل النور',
-  saveKey: 'rihlat-alnoor-v1',
-  progressUnit: 'أركان',
-  // مجموعتا التقدّم في الواجهة والساحة: الأولى أعمدة، والثانية مصابيح.
+  id: 'science',
+  title: 'رحلة العلوم',
+  subtitle: 'جزيرة الاكتشاف',
+  menuTop: 'هيا نكتشف!',
+  menuSubtitle: 'مغامرة ثلاثية الأبعاد لتعلّم العلوم باللعب والاكتشاف',
+  islandName: 'جزيرة الاكتشاف',
+  plazaName: 'ساحة الاكتشاف',
+  companionName: 'نُورون',
+  companionHelp: 'اتبع الذرّة المضيئة «نُورون» والسهم إلى عمود الاكتشاف، ثم ابدأ التحدّي. واضغط F لتتحول إلى حمامة وتطير فوق الجزيرة!',
+  heroName: 'بطل الاكتشاف',
+  saveKey: 'rihlat-aloloom-v1',
+  progressUnit: 'مراحل',
   progressGroups: [
-    { kind: 'islam', label: 'الإسلام', heading: 'أركان الإسلام الخمسة' },
-    { kind: 'iman', label: 'الإيمان', heading: 'أركان الإيمان الستة' },
+    { kind: 'science', label: 'العلوم', heading: 'مراحل العلوم' },
+    { kind: 'physics', label: 'الفيزياء', heading: 'حديقة الفيزياء (قريبًا)' },
   ],
   plaza: {
-    columnNames: ['الشهادتان', 'الصلاة', 'الزكاة', 'الصوم', 'الحج'],
-    lanternNames: ['الإيمان بالله', 'الملائكة', 'الكتب', 'الرسل', 'اليوم الآخر', 'القدر'],
+    columnNames: ['الماء والطقس', 'الفضاء · قريبًا', 'المواد · قريبًا', 'الحياة · قريبًا', 'الأرض · قريبًا'],
+    lanternNames: ['الضوء · قريبًا', 'الصوت · قريبًا', 'الكهرباء · قريبًا', 'القوة · قريبًا', 'الآلات · قريبًا', 'الجاذبية · قريبًا'],
     steles: [
-      'أركان الإسلام خمسة\n«بُنِيَ الإسلامُ على خمس»',
-      'أركان الإيمان ستة\nنتعلّمها في حديقة الإيمان',
+      'أوسمة الاكتشاف خمسة\nأولها: دورة الماء والطقس',
+      'حديقة الفيزياء ست بوابات\nتُفتح قريبًا بإذن الله',
     ],
   },
   certificate: {
-    title: 'شهادة إتمام رحلة النور',
-    body: 'قد أتمّ بنجاحٍ تعلُّم <b>أركان الإسلام الخمسة</b> و<b>أركان الإيمان الستة</b>',
-    closing: 'نسأل الله أن ينفعه بما تعلّم، وأن يجعله من عباده الصالحين.',
+    title: 'شهادة إتمام رحلة العلوم',
+    body: 'قد أتمّ بنجاحٍ مرحلة <b>دورة الماء والطقس</b> في جزيرة الاكتشاف',
+    closing: 'أحسنت أيها المكتشف الصغير! واصل السؤال والتجربة والملاحظة.',
   },
   features: {
-    recite: true, // ركن التسميع بالميكروفون (خاص بهذه المادة)
-    landmarks: ['monument', 'peak', 'mosque', 'market', 'oasis', 'garden', 'hajj', 'signs'],
+    recite: false,
+    landmarks: ['monument', 'oasis', 'signs'],
   },
   palette: {
-    // ألوان المباني والمعالم (structures)
     structures: {
-      GOLD: 0xe2b04a, CREAM: 0xf3ead6, CREAM2: 0xe6d8ba, STONE: 0xd9cdb4, STONE2: 0xc4b698, TEAL: 0x24a39a,
-      WARM: 0xffcf7a, WHITE: 0xf4f1e8, WOOD: 0x8a5a33, DARK: 0x3a2f2a, RED: 0xc9553d, BLUE: 0x2f6fb5, GREEN: 0x3f9a4a,
+      GOLD: 0xf08a24, CREAM: 0xeef6f8, CREAM2: 0xd7e8ee, STONE: 0xb9cdd6, STONE2: 0x93aeba, TEAL: 0x0e7c9c,
+      WARM: 0xffd166, WHITE: 0xf7fbfd, WOOD: 0x7a5230, DARK: 0x22303a, RED: 0xe4572e, BLUE: 0x1479c9, GREEN: 0x2e9e5b,
     },
-    stageColors: [0xffd45a, 0x8fd3ff, 0x7fe0a0, 0xffa25c, 0xc9a0ff, 0xff8fb8],
+    stageColors: [0x38b6e3, 0xffd166, 0x5fd68a, 0xff8a5c, 0xb18cff, 0xff7fa5],
     terrain: {
-      sandWet: 0xb9a57a, sand: 0xecd9a6, grassA: 0x9ed268, grassB: 0x31926a,
-      dune: 0xe7c88e, rock: 0x99796a, rockHigh: 0xd9bba4, path: 0xd9bf8c,
+      sandWet: 0xa8b8a0, sand: 0xe8ddae, grassA: 0x8fd45e, grassB: 0x1f8a5f,
+      dune: 0xe3cf92, rock: 0x7d8a94, rockHigh: 0xc4d2da, path: 0xd8c491,
     },
   },
   vegetation: {
-    densityMul: 1,
-    flowerPalette: [0xff6fa3, 0xffd34d, 0xffffff, 0xc58bff, 0xff8a5c, 0x7fd1ff],
-    plazaFlowers: [0xff6693, 0xffbc45, 0xfffbdb, 0xd984ff],
-    grassDark: 0x4f9f42,
-    grassLight: 0xb4e56e,
-    leafHue: [0.18, 0.4], // مجال تدرّج ألوان أوراق الشجر (HSL)
+    densityMul: 1.15,
+    flowerPalette: [0xff8a3d, 0x38b6e3, 0xffffff, 0xffd166, 0x5fd68a, 0xb18cff],
+    plazaFlowers: [0xff8a3d, 0x38b6e3, 0xfff6d8, 0x5fd68a],
+    grassDark: 0x2e8a4a,
+    grassLight: 0xc6ec7a,
+    leafHue: [0.24, 0.46],
   },
   character: {
-    boyCloth: 0xf2eee2, boyHead: 0xffffff,
-    girlCloth: 0xb884d6, girlHead: 0xfdf3ff,
-    shoe: 0x6b4a2f, trim: 0xd9a93a,
-    doveNeck: 0x35a79b, doveRing: 0xd9a93a,
+    boyCloth: 0xf4f8fa, boyHead: 0xf08a24,
+    girlCloth: 0x1479c9, girlHead: 0xeaf6fb,
+    shoe: 0x37474f, trim: 0xf08a24,
+    doveNeck: 0x1479c9, doveRing: 0xf08a24,
   },
   ui: {
-    // متغيرات CSS في style.css (--gold هو لون التمييز الرئيس)
     vars: {
-      '--gold': '#e9b949', '--gold2': '#fff1c1', '--navy': '#0b1b3a',
-      '--navy2': '#132b57', '--teal': '#19a59b', '--txt': '#fff8e7',
+      '--gold': '#38b6e3', '--gold2': '#d8f4ff', '--navy': '#06283d',
+      '--navy2': '#0b3d5c', '--teal': '#0e7c9c', '--txt': '#f2fbff',
     },
   },
 };

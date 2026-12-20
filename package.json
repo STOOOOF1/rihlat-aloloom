@@ -1,7 +1,7 @@
 {
-  "name": "rihlat-alnoor",
+  "name": "rihlat-aloloom",
   "version": "1.0.0",
-  "description": "رحلة النور — لعبة تعليمية ثلاثية الأبعاد لأركان الإسلام والإيمان",
+  "description": "رحلة العلوم — جزيرة الاكتشاف: لعبة تعليمية ثلاثية الأبعاد من قالب جزيرة المعرفة",
   "private": true,
   "type": "module",
   "scripts": {

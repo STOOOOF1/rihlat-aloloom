@@ -232,11 +232,18 @@
     };
   }
 
+  // تأكيد بالضغط مرتين (بديل confirm الذي تحجبه بعض البيئات): الضغطة الأولى تغيّر نص الزر ٣ ثوانٍ
+  function confirmTwice(btn, askText, fn) {
+    if (btn._armed) { clearTimeout(btn._armT); btn._armed = false; btn.textContent = btn._orig; fn(); return; }
+    btn._orig = btn.textContent; btn._armed = true; btn.textContent = askText;
+    toast(askText);
+    btn._armT = setTimeout(function () { btn._armed = false; btn.textContent = btn._orig; }, 3000);
+  }
   function praise(m) {
     var p = (m && m.feedback && m.feedback.correct) || ['أحسنت!'];
     return p[Math.floor(Math.random() * p.length)];
   }
 
-  DI.ui = { praise: praise, el: el, num: num, shuffle: shuffle, pick: pick, options: options, Run: Run, ask: ask, gentleTimer: gentleTimer, openPanel: openPanel, closePanel: closePanel, progress: progress, toast: toast, hud: hud, download: download, hintLadder: hintLadder };
+  DI.ui = { confirmTwice: confirmTwice, praise: praise, el: el, num: num, shuffle: shuffle, pick: pick, options: options, Run: Run, ask: ask, gentleTimer: gentleTimer, openPanel: openPanel, closePanel: closePanel, progress: progress, toast: toast, hud: hud, download: download, hintLadder: hintLadder };
   DI.mechanics = DI.mechanics || {};
 })();

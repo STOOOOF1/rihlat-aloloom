@@ -124,7 +124,7 @@ body.panel-open .touch, body.panel-open .interact-prompt, body.teacher-open .tou
 .panel-title { font-size: 1.35rem; font-weight: 800; margin: 0; }
 .panel-sub { margin: 0; color: var(--muted); font-size: .95rem; }
 .panel-body { padding: 14px 18px 22px; overflow: auto; }
-body.in-mission .panel-close { display: none; }
+body.in-mission .panel-close { background: #ffe5e0; border-color: #f4b4a6; }
 
 .prog { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: .85rem; color: var(--muted); }
 .prog-bar { flex: 1; height: 10px; background: #e3ebf6; border-radius: 99px; overflow: hidden; }

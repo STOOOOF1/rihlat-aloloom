@@ -155,7 +155,7 @@
       el('h2', { text: st.name }),
       el('div', { class: 'row' }, [
         el('button', { class: 'btn soft', type: 'button', text: 'تصدير JSON للطالب', onclick: function () { ui.download('student-' + st.name.replace(/\s+/g, '-') + '.json', store.exportStudent(key)); } }),
-        el('button', { class: 'btn ghost', type: 'button', text: 'حذف الطالب', onclick: function () { if (confirm('حذف سجل ' + st.name + ' نهائيًا من هذا الجهاز؟')) { store.deleteStudent(key); dashboard(); } } }),
+        el('button', { class: 'btn ghost', type: 'button', text: 'حذف الطالب', onclick: function () { ui.confirmTwice(this, 'اضغط مرة أخرى لحذف ' + st.name + ' نهائيًا', function () { store.deleteStudent(key); dashboard(); }); } }),
         el('button', { class: 'btn primary', type: 'button', text: '→ رجوع للجدول', onclick: dashboard })
       ])
     ]));

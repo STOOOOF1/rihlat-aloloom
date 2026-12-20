@@ -133,6 +133,7 @@
   }
   function setClose(fn) {
     var b = document.querySelector('#panel .panel-close');
+    b.setAttribute('aria-label', 'إغلاق');
     b.onclick = function () { DI.sfx.click(); fn(); };
     b.hidden = !fn;
   }
@@ -197,7 +198,10 @@
     current = { ctx: ctx, cleanups: cleanups, auto: function () { if (autoFn) autoFn(); } };
     document.body.classList.add('in-mission');
     document.getElementById('btn-abort').hidden = false;
-    setClose(null);
+    // زر ✖ في رأس اللوحة يصبح «إنهاء المهمة» (اللوحة تغطي شريط الأدوات)
+    var pc = document.querySelector('#panel .panel-close');
+    pc.hidden = false; pc.setAttribute('aria-label', 'إنهاء المهمة');
+    pc.onclick = function () { ui.confirmTwice(pc, 'اضغط مرة أخرى للخروج', endMission); };
     DI.world.clearTask();
     var eng = DI.mechanics[m.mechanic];
     if (!eng) { ui.toast('آلية غير متاحة: ' + m.mechanic); return endMission(); }
@@ -233,7 +237,7 @@
     if (current) current.cleanups.forEach(function (f) { try { f(); } catch (e) { /* تجاهل */ } });
     current = null;
     document.body.classList.remove('in-mission');
-    document.getElementById('btn-abort').hidden = true;
+    var ab = document.getElementById('btn-abort'); ab.hidden = true; if (ab._armed) { clearTimeout(ab._armT); ab._armed = false; ab.textContent = ab._orig; }
     ui.hud(null); ui.closePanel();
     DI.world.clearTask(); DI.world.setFlight(false); DI.world.setPaused(false);
     DI.world.refreshStations(); refreshHud();
@@ -297,7 +301,7 @@
     document.getElementById('btn-teacher').onclick = function () { if (current) return; DI.world.setPaused(true); DI.teacher.open(); };
     document.getElementById('btn-save').onclick = function () { ui.download('my-progress-' + store.current().name.replace(/\s+/g, '-') + '.json', store.exportStudent()); };
     document.getElementById('btn-logout').onclick = function () { if (current) return; store.logout(); ui.closePanel(); login(); };
-    document.getElementById('btn-abort').onclick = function () { if (confirm('هل تريد الخروج من المهمة؟ لن تُحفظ هذه المحاولة.')) endMission(); };
+    document.getElementById('btn-abort').onclick = function () { ui.confirmTwice(this, 'اضغط مرة أخرى للخروج (لن تُحفظ المحاولة)', endMission); };
     window.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (document.body.classList.contains('cert-open')) DI.certificate.hide();

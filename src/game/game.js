@@ -18,10 +18,11 @@ import { ABORT } from './stage.js';
 import { WaterStage } from './stages_science.js';
 import { mulberry32, damp, smoothstep, toAr, clamp } from '../core/utils.js';
 import { PACK } from '../pack/config.js';
+import { DEFAULT_SETUP, normalizeSetup, setupFromSearch, emptyMission, emptyStudent, sanitizeStudent, heroTitle } from './profile.js';
 
 const STAGES = { water: WaterStage };
 const SAVE_KEY = PACK.saveKey;
-const DEF = { name: '', kind: 'boy', diff: 0, quality: null, sound: true, stars: {}, pearls: [], seenIntro: false, finale: false, pos: null };
+const DEF = { name: '', kind: 'boy', diff: 0, quality: null, sound: true, stars: {}, pearls: [], seenIntro: false, finale: false, pos: null, setup: { ...DEFAULT_SETUP }, missions: {}, students: [], activeStudentId: null };
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const _v = new THREE.Vector3(), _f = new THREE.Vector3();
 
@@ -35,9 +36,67 @@ export class Game {
   loadSave() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
-    return Object.assign(JSON.parse(JSON.stringify(DEF)), s || {});
+    const save = Object.assign(JSON.parse(JSON.stringify(DEF)), s || {});
+    save.setup = normalizeSetup(save.setup);
+    if (!save.missions || typeof save.missions !== 'object') save.missions = {};
+    save.students = (Array.isArray(save.students) ? save.students : []).map(sanitizeStudent).filter(Boolean);
+    // ترحيل تقدم ما قبل قائمة الطلاب إلى ملف باسم الطالب حتى لا يضيع.
+    if (!save.students.length && (save.name || Object.keys(save.stars || {}).length || save.seenIntro)) {
+      const st = emptyStudent(save.name || 'طالب', save.kind, save.setup.grade);
+      Object.assign(st, {
+        diff: save.diff, stars: save.stars, pearls: save.pearls, missions: save.missions,
+        seenIntro: save.seenIntro, finale: save.finale, pos: save.pos,
+      });
+      save.students = [st];
+      save.activeStudentId = st.id;
+    }
+    const active = save.students.find((x) => x.id === save.activeStudentId) || save.students[0];
+    if (active) {
+      save.activeStudentId = active.id;
+      Object.assign(save, {
+        name: active.name, kind: active.kind, diff: active.diff, stars: active.stars,
+        pearls: active.pearls, missions: active.missions, seenIntro: active.seenIntro,
+        finale: active.finale, pos: active.pos,
+      });
+    }
+    // رابط تخصيص المعلم: يطبّق الإعدادات ويحفظها، فلا يدخل الطالب إلا اسمه.
+    try {
+      const fromUrl = setupFromSearch(location.search);
+      if (fromUrl) { save.setup = fromUrl; save.kind = fromUrl.studentKind; }
+    } catch (e) { /* ignore */ }
+    return save;
   }
-  persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { /* private mode */ } }
+  missionRec(id) {
+    if (!this.save.missions[id]) this.save.missions[id] = emptyMission();
+    return this.save.missions[id];
+  }
+  syncActiveStudent() {
+    const s = this.save;
+    const st = (s.students || []).find((x) => x.id === s.activeStudentId);
+    if (!st) return;
+    Object.assign(st, {
+      name: s.name || st.name, kind: s.kind, diff: s.diff, stars: s.stars, pearls: s.pearls,
+      missions: s.missions, seenIntro: s.seenIntro, finale: s.finale, pos: s.pos,
+    });
+  }
+  switchStudent(id) {
+    const s = this.save;
+    this.syncActiveStudent();
+    const st = (s.students || []).find((x) => x.id === id);
+    if (!st) return false;
+    s.activeStudentId = st.id;
+    Object.assign(s, {
+      name: st.name, kind: st.kind, diff: st.diff, stars: st.stars, pearls: st.pearls,
+      missions: st.missions, seenIntro: st.seenIntro, finale: st.finale, pos: st.pos,
+    });
+    if (this.pearls) for (const o of this.pearls) o.visible = !s.pearls.includes(o.userData.i);
+    this.persist();
+    return true;
+  }
+  persist() {
+    this.syncActiveStudent();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { /* private mode */ }
+  }
 
   // ───────────────────────── boot ─────────────────────────
   async init() {
@@ -272,10 +331,28 @@ export class Game {
     this.sky.speed = 0.06;
     const r = await this.ui.mainMenu();
     this.audio.init();
+    if (r.studentId && r.studentId !== this.save.activeStudentId) this.switchStudent(r.studentId);
     if (r.fresh) {
-      const keep = { quality: this.save.quality, sound: this.save.sound };
+      const keep = {
+        quality: this.save.quality, sound: this.save.sound, setup: this.save.setup,
+        students: this.save.students, activeStudentId: this.save.activeStudentId,
+      };
       this.save = Object.assign(JSON.parse(JSON.stringify(DEF)), keep);
+      const st = this.save.students.find((x) => x.id === this.save.activeStudentId);
+      if (st) Object.assign(st, { stars: {}, pearls: [], missions: {}, seenIntro: false, finale: false, pos: null });
       for (const o of this.pearls) o.visible = true;
+    }
+    // اسم حر: يُنشأ ملف طالب مستقل إن لم يكن مختارًا من القائمة.
+    if (!r.studentId && r.name) {
+      const found = this.save.students.find((x) => x.name === r.name && x.kind === r.kind);
+      if (found) this.switchStudent(found.id);
+      else {
+        const st = emptyStudent(r.name, r.kind, this.save.setup.grade);
+        this.save.students.push(st);
+        this.save.activeStudentId = st.id;
+        Object.assign(this.save, { stars: st.stars, pearls: st.pearls, missions: st.missions, seenIntro: false, finale: false, pos: null });
+        for (const o of this.pearls) o.visible = true;
+      }
     }
     this.save.name = r.name; this.save.kind = r.kind; this.save.diff = r.diff;
     this.persist();
@@ -292,7 +369,7 @@ export class Game {
       if (p && Math.abs(p.x) < 400 && Math.abs(p.z) < 400) this.player.teleport(p.x, p.z, p.yaw);
       else this.player.teleport(0, 30, Math.PI);
       this.mode = 'free';
-      this.ui.banner(`أهلًا بعودتك يا ${this.save.name || PACK.heroName}!`, 'تابع رحلتك');
+      this.ui.banner(`أهلًا بعودتك يا ${this.save.name || heroTitle(this.save.kind)}!`, 'تابع مهامك');
     }
   }
 
@@ -316,6 +393,7 @@ export class Game {
     if (a === 'pause') this.openPause();
     else if (a === 'map') this.openMap();
     else if (a === 'journal') this.ui.journal();
+    else if (a === 'missions') this.openMissions();
     else if (a === 'fly') this.toggleFlight();
   }
   toggleFlight() {
@@ -326,10 +404,18 @@ export class Game {
       : 'تحوّلت إلى حمامة! المسافة للصعود، و C للنزول، و F للهبوط والعودة لهيئتك.');
     else this.ui.toast('هبطت وعدت إلى هيئتك.');
   }
+  async openMissions() {
+    const go = await this.ui.missions(this.mode === 'free' && !this.stage);
+    this.persist();
+    if (go && this.mode === 'free' && !this.stage) await this.travel(go);
+  }
   async openPause() {
     const r = await this.ui.pause();
     if (r === 'map') return this.openMap();
     if (r === 'journal') return this.ui.journal();
+    if (r === 'missions') { await this.openMissions(); return; }
+    if (r === 'report') { await this.ui.teacherReport(); return; }
+    if (r === 'teacher') { await this.ui.teacherSetup(); this.persist(); this.previewKind(this.save.kind); return; }
     if (r === 'settings') { await this.ui.settings(); this.persist(); return; }
     if (r === 'how') return this.ui.howTo();
     if (r === 'menu') {
@@ -382,6 +468,11 @@ export class Game {
     S.setup();
     this.player.extraColliders = S.colliders;
     for (const c of S.colliders) if (c.br === undefined) c.br = c.hw !== undefined ? Math.hypot(c.hw, c.hd) : c.r;
+    const rec = this.missionRec(id);
+    rec.attempts++; rec.lastPlayedAt = Date.now();
+    if (!rec.startedAt) rec.startedAt = rec.lastPlayedAt;
+    this._mission = { id, t0: performance.now(), quizCorrect: 0, quizTotal: 0 };
+    this.persist();
     const st = S.start || this.siteSpot(id);
     this.player.teleport(st.x, st.z, st.yaw);
     this.refreshSiteMarkers();
@@ -392,17 +483,20 @@ export class Game {
     try {
       await S.run();
       for (const c of S.colliders) if (c.br === undefined) c.br = c.r;
-      S.objective('الاختبار الأخير', 'أجب عن الأسئلة لتحصل على النجوم');
-      await S.ask(pickQuiz(id, this.save.diff), 'اختبار: ' + info.title);
+      S.objective('اختبار المهمة', 'أجب عن الأسئلة لتحصل على النجوم');
+      const qs = pickQuiz(id, this.save.diff);
+      const wrong = await S.ask(qs, 'اختبار: ' + info.title);
+      if (this._mission) { this._mission.quizTotal = qs.length; this._mission.quizCorrect = qs.length - wrong; }
       ok = true;
     } catch (e) {
       if (e !== ABORT) { console.error(e); this.ui.toast('حدث خطأ غير متوقع، أعد المحاولة', 'bad'); }
     }
-    if (!ok) { if (this.stage === S) this.endStage(S); return; }
+    if (!ok) { this.recordMission(id, S, false); if (this.stage === S) this.endStage(S); return; }
     const [a, b] = info.thr, m = S.mistakes;
     const stars = m <= a ? 3 : m <= b ? 2 : 1;
     const first = !this.isDone(id);
     this.save.stars[id] = Math.max(this.save.stars[id] || 0, stars);
+    this.recordMission(id, S, true, stars);
     this.persist();
     if (first) this._pendingLight = id;
     this.endStage(S);
@@ -411,7 +505,35 @@ export class Game {
     this.particles.fountain(this.player.pos.clone(), [0xffd45a, 0xffffff, 0x7fe0a0, 0x7fd1ff], 140, 13);
     const r = await this.ui.result({ id, stars });
     if (r === 'replay') { this._pendingLight = null; this.refreshWorld(); this.mode = 'free'; return this.startStage(id); }
+    await this.ui.stageCertificate(id, stars);
     await this.celebrate(id, first);
+  }
+
+  /** يثبّت محاولة المهمة: المدة والأخطاء والاختبار والنجوم والتواريخ. */
+  recordMission(id, S, completed, stars = 0) {
+    if (S && S._recorded) return;
+    if (S) S._recorded = true;
+    const rec = this.missionRec(id), now = Date.now();
+    if (this._mission && this._mission.id === id) {
+      rec.seconds += Math.max(0, (performance.now() - this._mission.t0) / 1000);
+      rec.quizCorrect += this._mission.quizCorrect;
+      rec.quizTotal += this._mission.quizTotal;
+      if (completed && this._mission.quizTotal) {
+        const better = !rec.bestQuizTotal ||
+          this._mission.quizCorrect / this._mission.quizTotal > rec.bestQuizCorrect / rec.bestQuizTotal;
+        if (better) { rec.bestQuizCorrect = this._mission.quizCorrect; rec.bestQuizTotal = this._mission.quizTotal; }
+      }
+      this._mission = null;
+    }
+    rec.mistakes += S ? S.mistakes : 0;
+    rec.lastPlayedAt = now;
+    if (completed) {
+      rec.completions++;
+      rec.completedAt = now;
+      rec.stars = Math.max(rec.stars || 0, stars);
+      rec.bestMistakes = rec.bestMistakes === null ? (S ? S.mistakes : 0) : Math.min(rec.bestMistakes, S ? S.mistakes : 0);
+    }
+    this.persist();
   }
 
   endStage(S) {
@@ -431,6 +553,7 @@ export class Game {
   quitStage(silent = false) {
     const S = this.stage;
     if (!S) return;
+    this.recordMission(S.id, S, false);
     S.abort();
     this.ui.closeAll();
     this.endStage(S);
@@ -521,7 +644,7 @@ export class Game {
       const info = STAGE_INFO[best];
       if (this.isUnlocked(best)) {
         const st = this.save.stars[best];
-        this.ui.setPrompt(`${info.icon} ${st ? 'أعد' : 'ابدأ'}: ${info.full}${st ? ' ' + '★'.repeat(st) : ''}`);
+        this.ui.setPrompt(`${info.icon} ${st ? 'أعد المهمة' : 'ابدأ المهمة'}: ${info.full}${st ? ' ' + '★'.repeat(st) : ''}`);
         if (!this.ui.busy && this.input.take('interact')) this.startStage(best);
       } else {
         const prev = STAGE_ORDER[STAGE_ORDER.indexOf(best) - 1];
@@ -531,7 +654,7 @@ export class Game {
     const next = this.nextStageId();
     if (next) {
       const info = STAGE_INFO[next];
-      this.ui.setObjective(`التالي: ${info.full}`, `اذهب إلى «${info.place}» — اتبع السهم الذهبي`);
+      this.ui.setObjective(`المهمة التالية: ${info.full}`, `اذهب إلى «${info.place}» — اتبع السهم الذهبي`);
       this.navTarget = STAGE_SITES[next];
     } else {
       this.ui.setObjective(`أتممتَ ${PACK.title}! 🌟`, 'تجوّل واجمع لآلئ المعرفة وأعد المراحل لتجمع النجوم');
@@ -618,6 +741,13 @@ export class Game {
     if (this.world.monument) this.world.monument.updateLabels(this.camera.position, this.mode !== 'menu');
     this.updateNav();
     if (this.mode !== 'menu' && this.frameN % 4 === 0) ui.drawMinimap();
+    if (this.mode === 'stage' && this._mission && this.frameN % 300 === 0) {
+      const rec = this.missionRec(this._mission.id);
+      rec.seconds += Math.max(0, (performance.now() - this._mission.t0) / 1000);
+      this._mission.t0 = performance.now();
+      rec.lastPlayedAt = Date.now();
+      this.persist();
+    }
     if (this.mode === 'free' && this.player.onGround) {
       this.saveT += dt;
       if (this.saveT > 6) { this.saveT = 0; const p = this.player.pos; this.save.pos = { x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +this.player.yaw.toFixed(2) }; this.persist(); }

@@ -4,6 +4,11 @@ import { worldToMap } from '../world/terrain.js';
 import { STAGE_SITES } from '../world/layout.js';
 import { openRecitation } from '../recite/dialog.js';
 import { PACK } from '../pack/config.js';
+import {
+  normalizeSetup, teacherLabel, heroWord, heroTitle, wellDone, buildSetupUrl,
+  STATUS_AR, summarizeMissions, summarizeClass, fmtDuration, fmtDate, exportProgress, importProgress,
+  emptyStudent, parseStudentList,
+} from '../game/profile.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,6 +34,7 @@ const TEMPLATE = `
       <button data-act="pause" title="القائمة">☰</button>
       <button data-act="map" title="الخريطة (M)">🗺️</button>
       <button data-act="journal" title="كتاب المعرفة (J)">📖</button>
+      <button data-act="missions" title="مهامي">🎯</button>
       <button data-act="sound" title="الصوت">🔊</button>
       <button class="hide" data-act="fly" title="الطيران (F)" aria-label="الطيران" aria-pressed="false">🪽</button>
     </div>
@@ -383,13 +389,14 @@ export class UI {
   result({ id, stars, isNewBest }) {
     return new Promise((resolve) => {
       const info = STAGE_INFO[id];
-      const msg = stars === 3 ? 'ممتاز! بارك الله فيك 🌟' : stars === 2 ? 'أحسنت! عملٌ جميل' : 'جيد! أعد المرحلة لتجمع نجومًا أكثر';
+      const kind = this.g.save.kind;
+      const msg = stars === 3 ? `ممتاز يا ${heroWord(kind)} العلوم! 🌟` : stars === 2 ? `${wellDone(kind)}! عملٌ جميل` : 'جيد! أعد المهمة لتجمع نجومًا أكثر';
       const p = this.showPanel(`<div class="result">
-        <div class="rtitle">أتممتَ ${esc(info.full)}</div>
+        <div class="rtitle">أتممتَ مهمة: ${esc(info.full)}</div>
         <div class="stars"><span>★</span><span>★</span><span>★</span></div>
         <div class="rmsg">${msg}</div>
-        <div class="learned"><h4>تعلّمتَ اليوم:</h4><ul>${LEARNED[id].map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>
-        <div class="btnrow"><button class="primary" data-r="next">متابعة الرحلة ◀</button><button class="ghost" data-r="replay">إعادة المرحلة ↻</button></div></div>`);
+        <div class="learned"><h4>${kind === 'girl' ? 'تعلّمتِ' : 'تعلّمتَ'} اليوم:</h4><ul>${LEARNED[id].map((l) => `<li>${esc(l)}</li>`).join('')}</ul></div>
+        <div class="btnrow"><button class="primary" data-r="next">شهادتي 🎓</button><button class="ghost" data-r="replay">إعادة المهمة ↻</button></div></div>`);
       p.querySelectorAll('.stars span').forEach((s, i) => { if (i < stars) setTimeout(() => { s.classList.add('on'); this.g.audio.sfx.pop(); }, 350 + i * 380); });
       const fin = (r) => { this.hidePanel(); resolve(r); };
       p.querySelector('.btnrow').onclick = (e) => { const b = e.target.closest('button'); if (b) fin(b.dataset.r); };
@@ -415,12 +422,17 @@ export class UI {
     return new Promise((resolve) => {
       const s = this.g.save, has = Object.keys(s.stars).length > 0 || s.seenIntro;
       const p = this.showPanel(`
-        <div class="mtitle"><div class="bism">${PACK.menuTop}</div><h1>${PACK.title}</h1><h3>${PACK.menuSubtitle}</h3></div>
+        <div class="mtitle"><div class="bism">${PACK.menuTop}</div><h1>${PACK.title}</h1><h3>${PACK.menuSubtitle}</h3>
+        <div class="setupline">${esc([s.setup.curriculum, s.setup.grade, s.setup.teacher ? teacherLabel(s.setup) : ''].filter(Boolean).join(' • '))}</div></div>
+        ${s.students && s.students.length ? `<div class="field"><label>اختر الطالب</label><select id="pstudent" class="selinput">
+          ${s.students.map((st) => `<option value="${esc(st.id)}" ${st.id === s.activeStudentId ? 'selected' : ''}>${esc(st.name)} (${st.kind === 'girl' ? 'بنت' : 'ولد'})</option>`).join('')}
+          <option value="">➕ اسم حر / طالب جديد</option></select></div>` : ''}
         <div class="field"><label>ما اسمك؟</label><input type="text" id="pname" maxlength="16" placeholder="اكتب اسمك هنا" value="${esc(s.name || '')}"></div>
         <div class="field"><label>اختر شخصيتك</label><div class="seg" id="pkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
         <div class="field"><label>مستوى الصعوبة</label><div class="seg" id="pdiff">
           <button data-v="0">مبتدئ<small>٥ – ٧ سنوات</small></button><button data-v="1">متوسط<small>٨ – ١٠ سنوات</small></button><button data-v="2">متقدّم<small>١١ سنة فأكثر</small></button></div></div>
         <button class="primary big" id="mstart">${has ? 'متابعة الرحلة ◀' : 'ابدأ الرحلة ◀'}</button>
+        <div class="mrow"><button class="ghost" id="mteacher">👩‍🏫 صفحة المعلم</button><button class="ghost" id="mmissions">🎯 مهامي</button><button class="ghost" id="mreport">📋 تقرير المعلم</button></div>
         <div class="mrow">${PACK.features.recite ? '<button class="ghost" id="mrecite">ركن التسميع</button>' : ''}<button class="ghost" id="mhow">كيف ألعب؟</button><button class="ghost" id="mset">الإعدادات</button>${has ? '<button class="ghost danger" id="mreset">بداية جديدة</button>' : ''}</div>`, 'menu');
       let kind = s.kind || 'boy', diff = s.diff ?? 0;
       const seg = (id, get, set) => {
@@ -428,12 +440,24 @@ export class UI {
         const upd = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(get())));
         box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); upd(); this.g.audio.init(); this.g.audio.sfx.ui(); };
         upd();
+        return upd;
       };
-      seg('#pkind', () => kind, (v) => { kind = v; this.g.previewKind(v); });
+      const segKindUpd = seg('#pkind', () => kind, (v) => { kind = v; this.g.previewKind(v); });
       seg('#pdiff', () => diff, (v) => (diff = +v));
-      const out = (fresh) => { const name = $('#pname', p).value.trim().slice(0, 16); this.hidePanel(); resolve({ name, kind, diff, fresh }); };
+      let studentId = s.activeStudentId || '';
+      const selStu = $('#pstudent', p);
+      if (selStu) selStu.onchange = () => {
+        studentId = selStu.value;
+        const st = (s.students || []).find((x) => x.id === studentId);
+        if (st) { $('#pname', p).value = st.name; kind = st.kind; segKindUpd(); this.g.previewKind(kind); }
+      };
+      const out = (fresh) => { const name = $('#pname', p).value.trim().slice(0, 16); this.hidePanel(); resolve({ name, kind, diff, fresh, studentId }); };
       $('#mstart', p).onclick = () => out(false);
       const mr = $('#mrecite', p); if (mr) mr.onclick = () => this.openRecitation();
+      const reopen = async (fn) => { s.name = $('#pname', p).value; s.kind = kind; s.diff = diff; await fn(); resolve(await this.mainMenu()); };
+      $('#mteacher', p).onclick = () => reopen(() => this.teacherSetup());
+      $('#mmissions', p).onclick = () => reopen(() => this.missions(false));
+      $('#mreport', p).onclick = () => reopen(() => this.teacherReport());
       $('#mhow', p).onclick = async () => { const keep = { name: $('#pname', p).value }; await this.howTo(); s.name = keep.name; resolve(await this.mainMenu()); };
       $('#mset', p).onclick = async () => { s.name = $('#pname', p).value; s.kind = kind; s.diff = diff; await this.settings(); resolve(await this.mainMenu()); };
       const rs = $('#mreset', p);
@@ -469,6 +493,7 @@ export class UI {
       <div class="field"><label>جودة الرسوم</label><div class="seg" data-key="quality"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div></div>
       <div class="field"><label>الصوت</label><div class="seg" data-key="sound"><button data-v="1">مفعَّل 🔊</button><button data-v="0">صامت 🔇</button></div></div>
       <div class="field"><label>مستوى الصعوبة</label><div class="seg" data-key="diff"><button data-v="0">مبتدئ</button><button data-v="1">متوسط</button><button data-v="2">متقدّم</button></div></div>
+      <div class="btnrow"><button class="ghost" id="steacher">👩‍🏫 صفحة المعلم</button><button class="ghost" id="smissions">🎯 مهامي</button><button class="ghost" id="sreport">📋 تقرير المعلم</button></div>
       <div class="btnrow"><button class="primary" id="sok">حفظ ✔</button></div>`);
     const p = this.panel;
     const get = { quality: () => s.quality, sound: () => (s.sound ? 1 : 0), diff: () => s.diff };
@@ -483,14 +508,21 @@ export class UI {
       upd();
     });
     $('#sok', p).onclick = () => this._fin(null);
+    const sub = (fn) => async () => { await fn(); await this.settings(); this._fin(null); };
+    $('#steacher', p).onclick = sub(() => this.teacherSetup());
+    $('#smissions', p).onclick = sub(() => this.missions(false));
+    $('#sreport', p).onclick = sub(() => this.teacherReport());
     return pr;
   }
 
   pause() {
     const pr = this.simple('استراحة', `<div class="menulist">
       <button class="primary" data-a="resume">متابعة اللعب ◀</button>
-      <button class="ghost" data-a="map">🗺️ الخريطة والمراحل</button>
+      <button class="ghost" data-a="map">🗺️ الخريطة والمهام</button>
       <button class="ghost" data-a="journal">📖 كتاب المعرفة</button>
+      <button class="ghost" data-a="missions">🎯 مهامي وتقدّمي</button>
+      <button class="ghost" data-a="report">📋 تقرير المعلم</button>
+      <button class="ghost" data-a="teacher">👩‍🏫 صفحة المعلم</button>
       ${PACK.features.recite ? '<button class="ghost" data-a="recite">ركن التسميع</button>' : ''}
       <button class="ghost" data-a="settings">⚙️ الإعدادات</button>
       <button class="ghost" data-a="how">❔ كيف ألعب؟</button>
@@ -516,7 +548,7 @@ export class UI {
       const ids = STAGE_ORDER.filter((id) => STAGE_INFO[id].kind === gr.kind);
       return ids.length ? `<h4>${gr.heading}</h4>${ids.map(row).join('')}` : '';
     }).join('');
-    const pr = this.simple(`خريطة ${PACK.title}`, `<div class="mapgrid">
+    const pr = this.simple(`خريطة مهام ${PACK.title}`, `<div class="mapgrid">
       <div class="mapimg"><canvas width="400" height="400"></canvas></div>
       <div class="stlist">${sections}
         <div class="strow"><span>🏛️</span><span class="tt">${PACK.plazaName}<small>مركز الجزيرة</small></span><button data-go="plaza">انتقال</button></div></div></div>`, 'wide');
@@ -551,20 +583,293 @@ export class UI {
       <div class="jsec"><h4>لآلئ المعرفة (${toAr(s.pearls.length)} / ${toAr(PEARLS.length)})</h4>${pearls}</div>`, 'wide');
   }
 
+  // ───────────── صفحة المعلم والمهام والتقارير ─────────────
+  async copyText(text, okMsg) {
+    try { await navigator.clipboard.writeText(text); this.toast(okMsg, 'good'); return true; }
+    catch {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch { /* ignore */ }
+      ta.remove();
+      this.toast(ok ? okMsg : 'انسخ النص يدويًا من الحقل', ok ? 'good' : 'bad');
+      return ok;
+    }
+  }
+  printAs(cls) {
+    document.body.classList.add(cls);
+    const done = () => document.body.classList.remove(cls);
+    window.addEventListener('afterprint', done, { once: true });
+    setTimeout(done, 4000);
+    window.print();
+  }
+  setupLine() {
+    const s = this.g.save.setup;
+    return [s.curriculum, s.grade, s.school, s.teacher ? teacherLabel(s) : ''].filter(Boolean).join(' • ');
+  }
+
+  /** صفحة المعلم: إعداد المنهج/المعلم، قائمة الطلاب، رابط التخصيص، نقل البيانات. */
+  teacherSetup(editId = null) {
+    const g = this.g, s = g.save, st = normalizeSetup(s.setup);
+    const editing = editId ? (s.students || []).find((x) => x.id === editId) : null;
+    const link = buildSetupUrl(location.href, st);
+    const rows = (s.students || []).map((x) => {
+      const sum = summarizeMissions(STAGE_ORDER, x.missions || {});
+      return `<div class="sturow"><span class="tt"><b>${esc(x.name)}</b><small>${x.kind === 'girl' ? 'بنت' : 'ولد'}${x.grade ? ' • ' + esc(x.grade) : ''} • أتم ${toAr(sum.completed)}/${toAr(STAGE_ORDER.length)} مهمة • ${toAr(sum.pct)}٪</small></span>
+        <button class="ghost small" data-edit="${esc(x.id)}">تعديل</button>
+        <button class="ghost small danger" data-del="${esc(x.id)}">حذف</button></div>`;
+    }).join('') || '<p class="hint">لا طلاب بعد. أضف طلابك هنا ابتداءً، ثم يختار كل طالب اسمه عند بدء اللعب.</p>';
+    const pr = this.simple('👩‍🏫 صفحة المعلم', `
+      <p class="hint">خصّص اللعبة لمنهجك وفصلك، وأدر قائمة طلابك. البيانات محفوظة على هذا الجهاز فقط بلا حساب ولا خادم؛ انقلها برمز التصدير أسفل الصفحة عند الحاجة.</p>
+      <div class="formgrid">
+        <div class="field"><label>اسم المنهج / المادة</label><input type="text" id="tcur" maxlength="80" value="${esc(st.curriculum)}"></div>
+        <div class="field"><label>الصف / الفصل</label><input type="text" id="tgrade" maxlength="80" placeholder="مثال: الصف الثالث الابتدائي — فصل أ" value="${esc(st.grade)}"></div>
+        <div class="field"><label>المدرسة</label><input type="text" id="tschool" maxlength="80" value="${esc(st.school)}"></div>
+        <div class="field"><label>اسم المعلم</label><input type="text" id="tteacher" maxlength="60" placeholder="مثال: محمد أحمد" value="${esc(st.teacher)}"></div>
+        <div class="field"><label>لقب المعلم</label><div class="seg" id="ttitle"><button data-v="الأستاذ">الأستاذ</button><button data-v="الأستاذة">الأستاذة</button></div></div>
+        <div class="field"><label>جنس الطالب الافتراضي</label><div class="seg" id="tkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
+      </div>
+      <div class="btnrow"><button class="primary" id="tsave">حفظ الإعدادات ✔</button></div>
+      <div class="field"><label>رابط التخصيص للطلاب (يفتحه الطالب فيدخل اسمه فقط)</label>
+        <input type="text" id="tlink" readonly value="${esc(link)}"></div>
+      <div class="btnrow"><button class="ghost" id="tcopylink">🔗 نسخ رابط التخصيص</button>
+        <button class="ghost" id="tclass">📋 تقرير الفصل: من أتم ومن لم يتم</button>
+        <button class="ghost" id="treport">📋 تقرير الطالب الحالي</button></div>
+      <h4 class="sech">👥 قائمة الطلاب (${toAr((s.students || []).length)})</h4>
+      <div class="stulist">${rows}</div>
+      <div class="formgrid">
+        <div class="field"><label>${editing ? 'تعديل الطالب' : 'إضافة طالب'} — الاسم</label><input type="text" id="stname" maxlength="40" value="${esc(editing?.name || '')}"></div>
+        <div class="field"><label>الصف / الفصل (اختياري)</label><input type="text" id="stgrade" maxlength="40" value="${esc(editing?.grade || st.grade)}"></div>
+        <div class="field"><label>الجنس</label><div class="seg" id="stkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
+      </div>
+      <div class="btnrow"><button class="primary" id="stsave">${editing ? 'حفظ التعديل ✔' : '➕ إضافة الطالب'}</button>
+        ${editing ? '<button class="ghost" id="stcancel">إلغاء التعديل</button>' : ''}</div>
+      <div class="field"><label>استيراد قائمة دفعة واحدة — كل اسم في سطر، أو: الاسم،الجنس،الصف</label>
+        <textarea id="stbulk" class="txtarea" rows="4" placeholder="سارة محمد،بنت،ثالث أ&#10;خالد علي،ولد،ثالث أ"></textarea></div>
+      <div class="btnrow"><button class="ghost" id="stbulkbtn">⬇️ استيراد الأسماء</button></div>
+      <h4 class="sech">💾 نقل البيانات بين الأجهزة</h4>
+      <div class="field"><label>رمز تصدير الطلاب والتقدم والإعدادات</label>
+        <textarea id="texport" class="txtarea" rows="3" readonly>${esc(exportProgress(s))}</textarea></div>
+      <div class="btnrow"><button class="ghost" id="tcopyexp">نسخ رمز التصدير</button></div>
+      <div class="field"><label>استيراد رمز من جهاز آخر (يستبدل القائمة والتقدم الحاليين)</label>
+        <textarea id="timport" class="txtarea" rows="3" placeholder="الصق الرمز هنا"></textarea></div>
+      <div class="btnrow"><button class="ghost danger" id="timportbtn">استيراد واستبدال</button></div>`, 'wide');
+    const p = this.panel;
+    let title = st.teacherTitle, kind = st.studentKind, stuKind = editing?.kind || st.studentKind;
+    const seg = (id, get, set) => {
+      const box = $(id, p);
+      const upd = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(get())));
+      box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); upd(); };
+      upd();
+    };
+    seg('#ttitle', () => title, (v) => (title = v));
+    seg('#tkind', () => kind, (v) => (kind = v));
+    seg('#stkind', () => stuKind, (v) => (stuKind = v));
+    const readSetup = () => normalizeSetup({
+      curriculum: $('#tcur', p).value, grade: $('#tgrade', p).value, school: $('#tschool', p).value,
+      teacher: $('#tteacher', p).value, teacherTitle: title, studentKind: kind,
+    });
+    const refreshLink = () => { $('#tlink', p).value = buildSetupUrl(location.href, readSetup()); };
+    p.querySelectorAll('#tcur,#tgrade,#tschool,#tteacher').forEach((i) => (i.oninput = refreshLink));
+    $('#tsave', p).onclick = () => {
+      s.setup = readSetup();
+      s.kind = s.setup.studentKind;
+      g.persist(); g.previewKind(s.kind); refreshLink();
+      $('#texport', p).value = exportProgress(s);
+      this.toast('حُفظت إعدادات المعلم والمنهج ✔', 'good');
+    };
+    $('#tcopylink', p).onclick = () => { s.setup = readSetup(); g.persist(); refreshLink(); this.copyText($('#tlink', p).value, 'نُسخ رابط التخصيص 🔗'); };
+    $('#tclass', p).onclick = async () => { await this.classReport(); await this.teacherSetup(editId); this._fin(null); };
+    $('#treport', p).onclick = async () => { await this.teacherReport(); await this.teacherSetup(editId); this._fin(null); };
+    $('#stsave', p).onclick = async () => {
+      const name = $('#stname', p).value.trim();
+      if (!name) { this.toast('اكتب اسم الطالب أولًا', 'bad'); return; }
+      if (editing) { editing.name = name; editing.kind = stuKind; editing.grade = $('#stgrade', p).value.trim(); }
+      else {
+        s.students.push(emptyStudent(name, stuKind, $('#stgrade', p).value.trim()));
+      }
+      g.persist();
+      this.toast(editing ? 'حُفظ تعديل الطالب ✔' : `أُضيف ${name} إلى القائمة ✔`, 'good');
+      await this.teacherSetup(); this._fin(null);
+    };
+    const cancel = $('#stcancel', p);
+    if (cancel) cancel.onclick = async () => { await this.teacherSetup(); this._fin(null); };
+    p.querySelector('.stulist').onclick = async (e) => {
+      const ed = e.target.closest('button[data-edit]'), del = e.target.closest('button[data-del]');
+      if (ed) { await this.teacherSetup(ed.dataset.edit); this._fin(null); }
+      else if (del) {
+        if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'تأكيد الحذف؟'; return; }
+        s.students = s.students.filter((x) => x.id !== del.dataset.del);
+        if (s.activeStudentId === del.dataset.del) {
+          s.activeStudentId = s.students[0]?.id || null;
+          if (s.activeStudentId) g.switchStudent(s.activeStudentId);
+        }
+        g.persist();
+        await this.teacherSetup(); this._fin(null);
+      }
+    };
+    $('#stbulkbtn', p).onclick = async () => {
+      const list = parseStudentList($('#stbulk', p).value, kind, $('#tgrade', p).value.trim());
+      if (!list.length) { this.toast('الصق أسماء الطلاب أولًا، كل اسم في سطر', 'bad'); return; }
+      s.students.push(...list);
+      g.persist();
+      this.toast(`استُورد ${toAr(list.length)} طالبًا ✔`, 'good');
+      await this.teacherSetup(); this._fin(null);
+    };
+    $('#tcopyexp', p).onclick = () => { $('#texport', p).value = exportProgress(s); this.copyText($('#texport', p).value, 'نُسخ رمز التصدير 💾'); };
+    $('#timportbtn', p).onclick = async () => {
+      try {
+        const data = importProgress($('#timport', p).value);
+        Object.assign(s, data);
+        if (s.students.length && !s.students.some((x) => x.id === s.activeStudentId)) s.activeStudentId = s.students[0].id;
+        if (s.activeStudentId) g.switchStudent(s.activeStudentId);
+        g.persist(); g.previewKind(s.kind); g.refreshWorld?.();
+        this.toast('استُوردت قائمة الطلاب والتقدم ✔', 'good');
+        await this.teacherSetup(); this._fin(null);
+      } catch { this.toast('الرمز غير صالح، تحقق من نسخه كاملًا', 'bad'); }
+    };
+    return pr;
+  }
+
+  /** لوحة مهام الطالب الحالي وحالة كل مهمة. ترجع معرف مهمة للانتقال إليها أو null. */
+  missions(canTravel = false) {
+    const g = this.g, s = g.save;
+    const sum = summarizeMissions(STAGE_ORDER, s.missions || {});
+    const rows = sum.rows.map((r, i) => {
+      const info = STAGE_INFO[r.id], rec = r.rec;
+      const best = rec.bestQuizTotal ? `${toAr(rec.bestQuizCorrect)}/${toAr(rec.bestQuizTotal)}` : '—';
+      return `<div class="missionrow"><span class="n">${toAr(i + 1)}</span><span>${info.icon}</span>
+        <span class="tt"><b>${esc(info.title)}</b><small>${esc(info.place)} • الحالة: ${STATUS_AR[r.status]} • المحاولات: ${toAr(rec.attempts)} • الأخطاء: ${toAr(rec.mistakes)} • أفضل اختبار: ${best} • المدة: ${esc(fmtDuration(rec.seconds))}</small></span>
+        <span class="ss">${'★'.repeat(rec.stars || 0)}${'☆'.repeat(3 - (rec.stars || 0))}</span>
+        <span class="lvl">${r.level}${r.status === 'completed' ? ` (${toAr(r.score)}٪)` : ''}</span>
+        ${canTravel ? `<button data-go="${r.id}">اذهب</button>` : ''}</div>`;
+    }).join('');
+    const pr = this.simple('🎯 مهامي وتقدّمي', `
+      <p class="hint">${esc(s.name || heroTitle(s.kind))} • أتممتَ ${toAr(sum.completed)} من ${toAr(STAGE_ORDER.length)} مهمة • النسبة العامة ${toAr(sum.pct)}٪ (${sum.grade}) • لآلئ المعرفة ${toAr(s.pearls.length)}/${toAr(PEARLS.length)}</p>
+      <div class="stlist">${rows}
+      <div class="missionrow soon"><span>🧭</span><span class="tt"><b>مهام قادمة</b><small>المرصد • مختبر المواد • حديقة الحياة • وادي الأرض • حديقة الفيزياء — تُفتح مع منهجك قريبًا</small></span><span class="lvl">قريبًا</span></div></div>
+      <div class="btnrow"><button class="ghost" id="mrep">📋 تقرير المعلم</button><button class="ghost" id="mteach">👩‍🏫 صفحة المعلم</button></div>`, 'wide');
+    const p = this.panel;
+    p.querySelector('.stlist').onclick = (e) => { const b = e.target.closest('button[data-go]'); if (b) this._fin(b.dataset.go); };
+    $('#mrep', p).onclick = async () => { await this.teacherReport(); this._fin(null); };
+    $('#mteach', p).onclick = async () => { await this.teacherSetup(); this._fin(null); };
+    return pr;
+  }
+
+  /** تقرير طالب فردي A4 عمودي قابل للطباعة/حفظ PDF. */
+  teacherReport(student = null) {
+    const s = this.g.save, setup = normalizeSetup(s.setup);
+    const stu = student || (s.students || []).find((x) => x.id === s.activeStudentId) || {
+      name: s.name, kind: s.kind, grade: setup.grade, stars: s.stars, pearls: s.pearls, missions: s.missions,
+    };
+    const sum = summarizeMissions(STAGE_ORDER, stu.missions || {});
+    const stars = STAGE_ORDER.reduce((a, id) => a + (stu.stars?.[id] || 0), 0);
+    const trs = sum.rows.map((r, i) => {
+      const info = STAGE_INFO[r.id], rec = r.rec;
+      return `<tr><td>${toAr(i + 1)}</td><td>${esc(info.title)}<small>${esc(info.place)}</small></td>
+        <td>${STATUS_AR[r.status]}</td><td class="starscell">${'★'.repeat(rec.stars || 0)}${'☆'.repeat(3 - (rec.stars || 0))}</td>
+        <td>${toAr(rec.attempts)}</td><td>${toAr(rec.mistakes)}</td>
+        <td>${rec.bestQuizTotal ? `${toAr(rec.bestQuizCorrect)}/${toAr(rec.bestQuizTotal)}` : '—'}</td>
+        <td>${esc(fmtDuration(rec.seconds))}</td><td>${r.level}${r.status === 'completed' ? `<small>${toAr(r.score)}٪</small>` : ''}</td></tr>`;
+    }).join('');
+    const names = (list) => list.length ? list.map((r) => esc(STAGE_INFO[r.id].title)).join('، ') : '—';
+    const pr = this.simple('📋 تقرير المعلم', `
+      <div class="a4 reportpage print-area">
+        <header class="rephead"><div><h2>تقرير مستوى الطالب</h2><p>${esc(PACK.title)} — ${esc(PACK.subtitle)}</p></div>
+        <div class="repscore"><b>${toAr(sum.pct)}٪</b><span>${sum.grade}</span></div></header>
+        <table class="repinfo">
+          <tr><th>الطالب</th><td>${esc(stu.name || '—')} (${stu.kind === 'girl' ? 'بنت' : 'ولد'})</td><th>المعلم</th><td>${esc(teacherLabel(setup))}</td></tr>
+          <tr><th>المدرسة</th><td>${esc(setup.school || '—')}</td><th>الصف / الفصل</th><td>${esc(stu.grade || setup.grade || '—')}</td></tr>
+          <tr><th>المنهج</th><td>${esc(setup.curriculum)}</td><th>التاريخ</th><td>${esc(fmtDate(Date.now()))}</td></tr>
+        </table>
+        <table class="reptable"><thead><tr><th>#</th><th>المهمة</th><th>الحالة</th><th>النجوم</th><th>المحاولات</th><th>الأخطاء</th><th>أفضل اختبار</th><th>المدة</th><th>المستوى</th></tr></thead>
+        <tbody>${trs}</tbody></table>
+        <div class="repsum">
+          <p><b>المهام المكتملة:</b> ${toAr(sum.completed)} من ${toAr(STAGE_ORDER.length)} &nbsp;•&nbsp; <b>النجوم:</b> ${toAr(stars)} من ${toAr(STAGE_ORDER.length * 3)} &nbsp;•&nbsp; <b>لآلئ المعرفة:</b> ${toAr((stu.pearls || []).length)} من ${toAr(PEARLS.length)} &nbsp;•&nbsp; <b>زمن اللعب:</b> ${esc(fmtDuration(sum.seconds))}</p>
+          <p><b>نقاط القوة:</b> ${names(sum.strengths)}</p>
+          <p><b>يحتاج إلى دعم / لم يُتم بعد:</b> ${names(sum.support)}</p>
+          <p class="repnote">معيار المستوى لكل مهمة: ٦٠٪ لأفضل نتيجة اختبار + ٤٠٪ للنجوم؛ متقن ≥٨٥٪، جيد ٦٠–٨٤٪، يحتاج إلى دعم أقل من ٦٠٪. البيانات محفوظة على جهاز الطالب فقط.</p>
+        </div>
+        <footer class="repsign"><span>توقيع ${esc(setup.teacherTitle)}: ${esc(setup.teacher || '........................')}</span><span>التاريخ: ${esc(fmtDate(Date.now()))}</span></footer>
+      </div>
+      <div class="btnrow noprint"><button class="primary" id="rprint">🖨️ طباعة / حفظ PDF (A4)</button></div>`, 'wide printwrap');
+    $('#rprint', this.panel).onclick = () => this.printAs('print-report');
+    return pr;
+  }
+
+  /** تقرير فصل A4: من أتم من الطلاب ومن لم يتم، إجمالًا ولكل مهمة. */
+  classReport() {
+    const s = this.g.save, setup = normalizeSetup(s.setup);
+    const cls = summarizeClass(s.students || [], STAGE_ORDER);
+    const missionHeads = STAGE_ORDER.map((id) => `<th>${esc(STAGE_INFO[id].title)}</th>`).join('');
+    const trs = cls.rows.map((r, i) => {
+      const cells = r.rows.map((m) => `<td>${m.status === 'completed' ? '✅ أتم' : m.status === 'in-progress' ? '⏳ بدأ ولم يتم' : '⬜ لم يتم'}</td>`).join('');
+      return `<tr class="${r.done ? 'done' : 'notdone'}"><td>${toAr(i + 1)}</td><td><b>${esc(r.student.name)}</b><small>${r.student.kind === 'girl' ? 'بنت' : 'ولد'}${r.student.grade ? ' • ' + esc(r.student.grade) : ''}</small></td>
+        ${cells}<td>${toAr(r.completed)}/${toAr(STAGE_ORDER.length)}</td><td>${toAr(r.stars)}/${toAr(STAGE_ORDER.length * 3)}</td>
+        <td>${toAr(r.pct)}٪</td><td>${esc(fmtDate(r.lastActivity))}</td><td><b>${r.done ? '✅ أتم' : 'لم يتم'}</b></td></tr>`;
+    }).join('') || '<tr><td colspan="9">لا طلاب في القائمة بعد. أضفهم من صفحة المعلم.</td></tr>';
+    const notDoneNames = cls.notDone.length
+      ? cls.notDone.map((r) => `${esc(r.student.name)} (أتم ${toAr(r.completed)}/${toAr(STAGE_ORDER.length)})`).join('، ')
+      : 'لا أحد — جميع الطلاب أتموا 🎉';
+    const pr = this.simple('📋 تقرير الفصل', `
+      <div class="a4land classpage print-area">
+        <header class="rephead"><div><h2>تقرير الفصل: من أتم ومن لم يتم</h2><p>${esc(this.setupLine() || PACK.title)}</p></div>
+        <div class="repscore"><b>${toAr(cls.doneCount)}/${toAr(cls.total)}</b><span>أتموا كل المهام</span></div></header>
+        <p class="repmeta">المعلم: ${esc(teacherLabel(setup))} &nbsp;•&nbsp; المدرسة: ${esc(setup.school || '—')} &nbsp;•&nbsp; الصف/الفصل: ${esc(setup.grade || '—')} &nbsp;•&nbsp; المنهج: ${esc(setup.curriculum)} &nbsp;•&nbsp; التاريخ: ${esc(fmtDate(Date.now()))}</p>
+        <table class="reptable classtable"><thead><tr><th>#</th><th>الطالب</th>${missionHeads}<th>المهام المكتملة</th><th>النجوم</th><th>النسبة</th><th>آخر نشاط</th><th>الحالة</th></tr></thead>
+        <tbody>${trs}</tbody></table>
+        <div class="repsum">
+          <p><b>الملخص:</b> أتم ${toAr(cls.doneCount)} من ${toAr(cls.total)} طالبًا كل المهام، ولم يتم ${toAr(cls.notDone.length)}.</p>
+          <p><b>من لم يتموا:</b> ${notDoneNames}</p>
+          <p class="repnote">النسبة: ٦٠٪ لأفضل اختبار + ٤٠٪ للنجوم لكل مهمة، وتُحسب المهام غير المكتملة صفرًا. البيانات محفوظة على هذا الجهاز فقط؛ انقلها برمز التصدير من صفحة المعلم.</p>
+        </div>
+        <footer class="repsign"><span>توقيع ${esc(setup.teacherTitle)}: ${esc(setup.teacher || '........................')}</span><span>التاريخ: ${esc(fmtDate(Date.now()))}</span></footer>
+      </div>
+      <div class="btnrow noprint"><button class="primary" id="cprint2">🖨️ طباعة / حفظ PDF (A4)</button></div>`, 'wide printwrap');
+    $('#cprint2', this.panel).onclick = () => this.printAs('print-class');
+    return pr;
+  }
+
+  /** شهادة تهنئة نهاية كل مهمة، A4 أفقي، بتوقيع المعلم. */
+  stageCertificate(id, stars) {
+    const s = this.g.save, setup = normalizeSetup(s.setup), info = STAGE_INFO[id];
+    const kind = s.kind;
+    const pr = this.simple('🎓 شهادة إتمام مهمة', `
+      <div class="a4land certpage print-area"><div class="cert big">
+        <div class="certicon">${info.icon}</div>
+        <h2>شهادة تهنئة</h2>
+        <p>${wellDone(kind)} يا ${heroWord(kind)} العلوم! نشهد بأنّ ${kind === 'girl' ? 'الطالبة' : 'الطالب'}</p>
+        <div class="cname">${esc(s.name || heroTitle(kind))}</div>
+        <p>قد أتمّ${kind === 'girl' ? 'ت' : ''} بنجاحٍ مهمة <b>${esc(info.title)}</b> في ${esc(setup.curriculum)}${setup.grade ? ` — ${esc(setup.grade)}` : ''}</p>
+        <div class="cst">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        <p>${esc(PACK.certificate.closing)}</p>
+        <div class="certfoot"><span>التاريخ: ${esc(fmtDate(Date.now()))}</span>
+        <span>مع تحيات ${esc(teacherLabel(setup))} 🌟</span></div>
+      </div></div>
+      <div class="btnrow noprint"><button class="primary" id="scok">متابعة اللعب ◀</button>
+      <button class="ghost" id="scprint">🖨️ طباعة الشهادة (A4)</button></div>`, 'wide printwrap');
+    $('#scok', this.panel).onclick = () => this._fin(null);
+    $('#scprint', this.panel).onclick = () => this.printAs('print-cert');
+    return pr;
+  }
+
+
   certificate() {
     const s = this.g.save;
     const total = STAGE_ORDER.reduce((a, id) => a + (s.stars[id] || 0), 0);
-    const pr = this.simple('🎉 مبارك!', `<div class="cert">
+    const pr = this.simple('🎉 مبارك!', `<div class="a4land certpage print-area"><div class="cert big">
       <h2>${PACK.certificate.title}</h2>
-      <p>نشهد بأنّ البطل / البطلة</p>
-      <div class="cname">${esc(s.name || PACK.heroName)}</div>
+      <p>نشهد بأنّ ${s.kind === 'girl' ? 'البطلة' : 'البطل'}</p>
+      <div class="cname">${esc(s.name || heroTitle(s.kind))}</div>
       <p>${PACK.certificate.body}</p>
       <div class="cst">${'★'.repeat(Math.round(total / STAGE_ORDER.length))}</div>
       <p>مجموع النجوم: ${toAr(total)} من ${toAr(STAGE_ORDER.length * 3)} &nbsp;•&nbsp; لآلئ المعرفة: ${toAr(s.pearls.length)} من ${toAr(PEARLS.length)}</p>
-      <p>${PACK.certificate.closing}</p></div>
-      <div class="btnrow"><button class="primary" id="cok">متابعة اللعب ◀</button><button class="ghost" id="cprint">🖨️ طباعة الشهادة</button></div>`, 'wide');
+      <p>${PACK.certificate.closing}</p>
+      <div class="certfoot"><span>التاريخ: ${esc(fmtDate(Date.now()))}</span><span>مع تحيات ${esc(teacherLabel(s.setup))} 🌟</span></div></div></div>
+      <div class="btnrow noprint"><button class="primary" id="cok">متابعة اللعب ◀</button><button class="ghost" id="cprint">🖨️ طباعة الشهادة (A4)</button></div>`, 'wide printwrap');
     $('#cok', this.panel).onclick = () => this._fin(null);
-    $('#cprint', this.panel).onclick = () => window.print();
+    $('#cprint', this.panel).onclick = () => this.printAs('print-cert');
     return pr;
   }
 }

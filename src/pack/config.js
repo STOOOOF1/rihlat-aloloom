@@ -12,9 +12,9 @@ export const PACK = {
   companionHelp: 'اتبع الذرّة المضيئة «نُورون» والسهم إلى عمود الاكتشاف، ثم ابدأ التحدّي. واضغط F لتتحول إلى حمامة وتطير فوق الجزيرة!',
   heroName: 'بطل الاكتشاف',
   saveKey: 'rihlat-aloloom-v1',
-  progressUnit: 'مراحل',
+  progressUnit: 'مهام',
   progressGroups: [
-    { kind: 'science', label: 'العلوم', heading: 'مراحل العلوم' },
+    { kind: 'science', label: 'العلوم', heading: 'مهام العلوم' },
     { kind: 'physics', label: 'الفيزياء', heading: 'حديقة الفيزياء (قريبًا)' },
   ],
   plaza: {

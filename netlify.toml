@@ -1,8 +1,15 @@
+# ينشر Netlify لعبة «جزيرة الاكتشاف» (علوم ٣ — الجزء الثاني) مباشرة: موقع ثابت لا يحتاج إلى بناء.
+# اللعبة القديمة ما زالت في المستودع ويمكن بناؤها محليًا بـ npm run build (تُخرج إلى public).
 [build]
-  command = "npm run build"
-  publish = "public"
+  command = ""
+  publish = "discovery-island-science3"
 
 [[headers]]
-  for = "/dist/*"
+  for = "/data/*"
   [headers.values]
-    Cache-Control = "public, max-age=3600"
+    Cache-Control = "public, max-age=300"
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

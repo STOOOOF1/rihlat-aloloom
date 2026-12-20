@@ -159,7 +159,7 @@ export function importProgress(code) {
     if (/^[a-z0-9_-]+$/i.test(id)) missions[id] = { ...emptyMission(), ...rec };
   }
   return {
-    name: clean(data.name, 16), kind: data.kind === 'girl' ? 'girl' : 'boy',
+    name: clean(data.name, 60), kind: data.kind === 'girl' ? 'girl' : 'boy',
     diff: [0, 1, 2].includes(data.diff) ? data.diff : 0,
     setup: normalizeSetup(data.setup),
     stars: data.stars && typeof data.stars === 'object' ? data.stars : {},
@@ -171,23 +171,25 @@ export function importProgress(code) {
 }
 
 // ── قائمة الطلاب وتقرير الفصل ──
-export function emptyStudent(name = '', kind = 'boy', grade = '') {
+export function emptyStudent(name = '', kind = 'boy', grade = '', registered = true) {
   return {
     id: 's' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4),
-    name: clean(name, 40), kind: kind === 'girl' ? 'girl' : 'boy', grade: clean(grade, 40),
+    name: clean(name, 60), kind: kind === 'girl' ? 'girl' : 'boy', grade: clean(grade, 40),
+    registered: registered !== false,
     diff: 0, stars: {}, pearls: [], missions: {}, seenIntro: false, finale: false, pos: null,
   };
 }
 
 export function sanitizeStudent(raw) {
-  if (!raw || typeof raw !== 'object' || !clean(raw.name, 40)) return null;
+  if (!raw || typeof raw !== 'object' || !clean(raw.name, 60)) return null;
   const missions = {};
   for (const [id, rec] of Object.entries(raw.missions || {})) {
     if (/^[a-z0-9_-]+$/i.test(id)) missions[id] = { ...emptyMission(), ...rec };
   }
   return {
     id: /^[a-z0-9_-]+$/i.test(raw.id || '') ? raw.id : emptyStudent().id,
-    name: clean(raw.name, 40), kind: raw.kind === 'girl' ? 'girl' : 'boy', grade: clean(raw.grade, 40),
+    name: clean(raw.name, 60), kind: raw.kind === 'girl' ? 'girl' : 'boy', grade: clean(raw.grade, 40),
+    registered: raw.registered !== false,
     diff: [0, 1, 2].includes(raw.diff) ? raw.diff : 0,
     stars: raw.stars && typeof raw.stars === 'object' ? raw.stars : {},
     pearls: Array.isArray(raw.pearls) ? raw.pearls.filter((n) => Number.isInteger(n)) : [],
@@ -211,6 +213,84 @@ export function parseStudentList(text, defaultKind = 'boy', defaultGrade = '') {
     out.push(emptyStudent(parts[0], kind, grade));
   }
   return out;
+}
+
+// ── الاسم الثلاثي المكتوب ومطابقته مع قائمة المعلم ──
+/** تطبيع عربي للمطابقة فقط: مسافات وتشكيل وهمزات وى/ي وة/ه، دون تغيير الاسم المعروض. */
+export function normalizeArabicName(name) {
+  return String(name ?? '')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+export function cleanDisplayName(name) {
+  return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+/** اسم ثلاثي: ثلاثة أجزاء على الأقل، كل جزء حرفان فأكثر بعد التطبيع. */
+export function isTripleName(name) {
+  const parts = normalizeArabicName(name).split(' ').filter(Boolean);
+  return parts.length >= 3 && parts.every((x) => x.length >= 2);
+}
+export function findStudentByName(students, name) {
+  const key = normalizeArabicName(name);
+  if (!key) return null;
+  const matches = (students || []).filter((st) => normalizeArabicName(st.name) === key);
+  return matches.find((st) => st.registered !== false) || matches[0] || null;
+}
+function mergeProgressInto(dst, src) {
+  dst.stars = { ...(src.stars || {}), ...(dst.stars || {}) };
+  for (const [id, v] of Object.entries(src.stars || {})) dst.stars[id] = Math.max(dst.stars[id] || 0, v || 0);
+  dst.pearls = [...new Set([...(dst.pearls || []), ...(src.pearls || [])])];
+  dst.missions = dst.missions || {};
+  for (const [id, rec] of Object.entries(src.missions || {})) {
+    const cur = { ...emptyMission(), ...(dst.missions[id] || {}) };
+    const inc = { ...emptyMission(), ...rec };
+    dst.missions[id] = {
+      attempts: cur.attempts + inc.attempts,
+      completions: cur.completions + inc.completions,
+      stars: Math.max(cur.stars, inc.stars),
+      mistakes: cur.mistakes + inc.mistakes,
+      bestMistakes: [cur.bestMistakes, inc.bestMistakes].filter((x) => x != null).sort((a, b) => a - b)[0] ?? null,
+      quizCorrect: cur.quizCorrect + inc.quizCorrect,
+      quizTotal: cur.quizTotal + inc.quizTotal,
+      bestQuizCorrect: Math.max(cur.bestQuizCorrect, inc.bestQuizCorrect),
+      bestQuizTotal: Math.max(cur.bestQuizTotal, inc.bestQuizTotal),
+      seconds: cur.seconds + inc.seconds,
+      startedAt: [cur.startedAt, inc.startedAt].filter(Boolean).sort((a, b) => a - b)[0] ?? null,
+      completedAt: Math.max(cur.completedAt || 0, inc.completedAt || 0) || null,
+      lastPlayedAt: Math.max(cur.lastPlayedAt || 0, inc.lastPlayedAt || 0) || null,
+    };
+  }
+  dst.seenIntro = !!(dst.seenIntro || src.seenIntro);
+  dst.finale = !!(dst.finale || src.finale);
+  if (!dst.pos && src.pos) dst.pos = src.pos;
+}
+/**
+ * حلّ الاسم الثلاثي المكتوب: مطابقة مسجل فيستأنف تقدمه، أو ملف سابق غير مسجل،
+ * أو إنشاء ملف جديد غير مسجل يظهر في تقرير الفصل. يعدّل مصفوفة students عند الإنشاء/الدمج.
+ */
+export function resolveStudentByName(students, name, { kind = 'boy', grade = '' } = {}) {
+  const display = cleanDisplayName(name);
+  const key = normalizeArabicName(display);
+  const matches = (students || []).filter((st) => normalizeArabicName(st.name) === key);
+  const registered = matches.find((st) => st.registered !== false);
+  if (registered) {
+    for (const dup of matches.filter((st) => st !== registered)) {
+      mergeProgressInto(registered, dup);
+      students.splice(students.indexOf(dup), 1);
+    }
+    return { student: registered, registered: true, created: false };
+  }
+  if (matches[0]) return { student: matches[0], registered: false, created: false };
+  const st = emptyStudent(display, kind, grade, false);
+  students.push(st);
+  return { student: st, registered: false, created: true };
 }
 
 /** تقرير فصل: لكل طالب مهامه المكتملة ونسبته وحالته أتم/لم يتم. */

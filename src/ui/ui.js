@@ -7,7 +7,7 @@ import { PACK } from '../pack/config.js';
 import {
   normalizeSetup, teacherLabel, heroWord, heroTitle, wellDone, buildSetupUrl,
   STATUS_AR, summarizeMissions, summarizeClass, fmtDuration, fmtDate, exportProgress, importProgress,
-  emptyStudent, parseStudentList,
+  emptyStudent, parseStudentList, isTripleName, cleanDisplayName, findStudentByName, normalizeArabicName,
 } from '../game/profile.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -418,16 +418,15 @@ export class UI {
     return this.recitationDone;
   }
 
-  mainMenu() {
+  mainMenu(prefillName = '') {
     return new Promise((resolve) => {
       const s = this.g.save, has = Object.keys(s.stars).length > 0 || s.seenIntro;
       const p = this.showPanel(`
         <div class="mtitle"><div class="bism">${PACK.menuTop}</div><h1>${PACK.title}</h1><h3>${PACK.menuSubtitle}</h3>
         <div class="setupline">${esc([s.setup.curriculum, s.setup.grade, s.setup.teacher ? teacherLabel(s.setup) : ''].filter(Boolean).join(' • '))}</div></div>
-        ${s.students && s.students.length ? `<div class="field"><label>اختر الطالب</label><select id="pstudent" class="selinput">
-          ${s.students.map((st) => `<option value="${esc(st.id)}" ${st.id === s.activeStudentId ? 'selected' : ''}>${esc(st.name)} (${st.kind === 'girl' ? 'بنت' : 'ولد'})</option>`).join('')}
-          <option value="">➕ اسم حر / طالب جديد</option></select></div>` : ''}
-        <div class="field"><label>ما اسمك؟</label><input type="text" id="pname" maxlength="16" placeholder="اكتب اسمك هنا" value="${esc(s.name || '')}"></div>
+        <div class="field"><label>اكتب اسمك الثلاثي</label><input type="text" id="pname" maxlength="60" autocomplete="off" placeholder="مثال: محمد أحمد علي" value="${esc(prefillName || '')}">
+        <small class="namehint">اكتبه كما هو في قائمة المعلم حتى يُحفظ تقدمك باسمك.</small>
+        <small class="nameerr hide" id="pnameerr">من فضلك اكتب اسمك الثلاثي كاملًا: الاسم الأول واسم الأب واسم العائلة.</small></div>
         <div class="field"><label>اختر شخصيتك</label><div class="seg" id="pkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
         <div class="field"><label>مستوى الصعوبة</label><div class="seg" id="pdiff">
           <button data-v="0">مبتدئ<small>٥ – ٧ سنوات</small></button><button data-v="1">متوسط<small>٨ – ١٠ سنوات</small></button><button data-v="2">متقدّم<small>١١ سنة فأكثر</small></button></div></div>
@@ -444,22 +443,30 @@ export class UI {
       };
       const segKindUpd = seg('#pkind', () => kind, (v) => { kind = v; this.g.previewKind(v); });
       seg('#pdiff', () => diff, (v) => (diff = +v));
-      let studentId = s.activeStudentId || '';
-      const selStu = $('#pstudent', p);
-      if (selStu) selStu.onchange = () => {
-        studentId = selStu.value;
-        const st = (s.students || []).find((x) => x.id === studentId);
-        if (st) { $('#pname', p).value = st.name; kind = st.kind; segKindUpd(); this.g.previewKind(kind); }
+      const nameInput = $('#pname', p);
+      nameInput.oninput = () => {
+        $('#pnameerr', p).classList.add('hide');
+        const st = findStudentByName(s.students || [], nameInput.value);
+        if (st && st.registered !== false && kind !== st.kind) { kind = st.kind; segKindUpd(); this.g.previewKind(kind); }
       };
-      const out = (fresh) => { const name = $('#pname', p).value.trim().slice(0, 16); this.hidePanel(); resolve({ name, kind, diff, fresh, studentId }); };
+      const out = (fresh) => {
+        const name = cleanDisplayName(nameInput.value);
+        if (!isTripleName(name)) {
+          $('#pnameerr', p).classList.remove('hide');
+          this.toast('اكتب اسمك الثلاثي كاملًا أولًا 🌿', 'bad');
+          nameInput.focus();
+          return;
+        }
+        this.hidePanel(); resolve({ name, kind, diff, fresh });
+      };
       $('#mstart', p).onclick = () => out(false);
       const mr = $('#mrecite', p); if (mr) mr.onclick = () => this.openRecitation();
-      const reopen = async (fn) => { s.name = $('#pname', p).value; s.kind = kind; s.diff = diff; await fn(); resolve(await this.mainMenu()); };
+      const reopen = async (fn) => { const typed = $('#pname', p).value; s.kind = kind; s.diff = diff; await fn(); resolve(await this.mainMenu(typed)); };
       $('#mteacher', p).onclick = () => reopen(() => this.teacherSetup());
       $('#mmissions', p).onclick = () => reopen(() => this.missions(false));
       $('#mreport', p).onclick = () => reopen(() => this.teacherReport());
-      $('#mhow', p).onclick = async () => { const keep = { name: $('#pname', p).value }; await this.howTo(); s.name = keep.name; resolve(await this.mainMenu()); };
-      $('#mset', p).onclick = async () => { s.name = $('#pname', p).value; s.kind = kind; s.diff = diff; await this.settings(); resolve(await this.mainMenu()); };
+      $('#mhow', p).onclick = async () => { const typed = $('#pname', p).value; await this.howTo(); resolve(await this.mainMenu(typed)); };
+      $('#mset', p).onclick = async () => { const typed = $('#pname', p).value; s.kind = kind; s.diff = diff; await this.settings(); resolve(await this.mainMenu(typed)); };
       const rs = $('#mreset', p);
       if (rs) rs.onclick = () => { if (rs.dataset.sure) out(true); else { rs.dataset.sure = 1; rs.textContent = 'اضغط مرة أخرى للتأكيد: سيُمسح التقدّم'; } };
     });
@@ -616,12 +623,12 @@ export class UI {
     const link = buildSetupUrl(location.href, st);
     const rows = (s.students || []).map((x) => {
       const sum = summarizeMissions(STAGE_ORDER, x.missions || {});
-      return `<div class="sturow"><span class="tt"><b>${esc(x.name)}</b><small>${x.kind === 'girl' ? 'بنت' : 'ولد'}${x.grade ? ' • ' + esc(x.grade) : ''} • أتم ${toAr(sum.completed)}/${toAr(STAGE_ORDER.length)} مهمة • ${toAr(sum.pct)}٪</small></span>
+      return `<div class="sturow"><span class="tt"><b>${esc(x.name)}</b><small>${x.kind === 'girl' ? 'بنت' : 'ولد'}${x.grade ? ' • ' + esc(x.grade) : ''}${x.registered === false ? ' • ⚠️ غير مسجل في قائمة المعلم' : ''} • أتم ${toAr(sum.completed)}/${toAr(STAGE_ORDER.length)} مهمة • ${toAr(sum.pct)}٪</small></span>
         <button class="ghost small" data-edit="${esc(x.id)}">تعديل</button>
         <button class="ghost small danger" data-del="${esc(x.id)}">حذف</button></div>`;
-    }).join('') || '<p class="hint">لا طلاب بعد. أضف طلابك هنا ابتداءً، ثم يختار كل طالب اسمه عند بدء اللعب.</p>';
+    }).join('') || '<p class="hint">لا طلاب بعد. أضف طلابك بأسمائهم الثلاثية هنا ابتداءً، ثم يكتب كل طالب اسمه الثلاثي بنفسه عند بدء اللعب.</p>';
     const pr = this.simple('👩‍🏫 صفحة المعلم', `
-      <p class="hint">خصّص اللعبة لمنهجك وفصلك، وأدر قائمة طلابك. البيانات محفوظة على هذا الجهاز فقط بلا حساب ولا خادم؛ انقلها برمز التصدير أسفل الصفحة عند الحاجة.</p>
+      <p class="hint">خصّص اللعبة لمنهجك وفصلك، وأدر قائمة طلابك بأسمائهم الثلاثية؛ يكتب الطلاب أسماءهم الثلاثية كما في القائمة عند بدء اللعب، دون أي أرقام سرية. البيانات محفوظة على هذا الجهاز فقط بلا حساب ولا خادم؛ انقلها برمز التصدير أسفل الصفحة عند الحاجة.</p>
       <div class="formgrid">
         <div class="field"><label>اسم المنهج / المادة</label><input type="text" id="tcur" maxlength="80" value="${esc(st.curriculum)}"></div>
         <div class="field"><label>الصف / الفصل</label><input type="text" id="tgrade" maxlength="80" placeholder="مثال: الصف الثالث الابتدائي — فصل أ" value="${esc(st.grade)}"></div>
@@ -631,7 +638,7 @@ export class UI {
         <div class="field"><label>جنس الطالب الافتراضي</label><div class="seg" id="tkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
       </div>
       <div class="btnrow"><button class="primary" id="tsave">حفظ الإعدادات ✔</button></div>
-      <div class="field"><label>رابط التخصيص للطلاب (يفتحه الطالب فيدخل اسمه فقط)</label>
+      <div class="field"><label>رابط التخصيص للطلاب (يفتحه الطالب فيكتب اسمه الثلاثي فقط)</label>
         <input type="text" id="tlink" readonly value="${esc(link)}"></div>
       <div class="btnrow"><button class="ghost" id="tcopylink">🔗 نسخ رابط التخصيص</button>
         <button class="ghost" id="tclass">📋 تقرير الفصل: من أتم ومن لم يتم</button>
@@ -639,14 +646,14 @@ export class UI {
       <h4 class="sech">👥 قائمة الطلاب (${toAr((s.students || []).length)})</h4>
       <div class="stulist">${rows}</div>
       <div class="formgrid">
-        <div class="field"><label>${editing ? 'تعديل الطالب' : 'إضافة طالب'} — الاسم</label><input type="text" id="stname" maxlength="40" value="${esc(editing?.name || '')}"></div>
+        <div class="field"><label>${editing ? 'تعديل الطالب' : 'إضافة طالب'} — الاسم الثلاثي</label><input type="text" id="stname" maxlength="40" value="${esc(editing?.name || '')}"></div>
         <div class="field"><label>الصف / الفصل (اختياري)</label><input type="text" id="stgrade" maxlength="40" value="${esc(editing?.grade || st.grade)}"></div>
         <div class="field"><label>الجنس</label><div class="seg" id="stkind"><button data-v="boy">ولد</button><button data-v="girl">بنت</button></div></div>
       </div>
       <div class="btnrow"><button class="primary" id="stsave">${editing ? 'حفظ التعديل ✔' : '➕ إضافة الطالب'}</button>
         ${editing ? '<button class="ghost" id="stcancel">إلغاء التعديل</button>' : ''}</div>
       <div class="field"><label>استيراد قائمة دفعة واحدة — كل اسم في سطر، أو: الاسم،الجنس،الصف</label>
-        <textarea id="stbulk" class="txtarea" rows="4" placeholder="سارة محمد،بنت،ثالث أ&#10;خالد علي،ولد،ثالث أ"></textarea></div>
+        <textarea id="stbulk" class="txtarea" rows="4" placeholder="سارة محمد أحمد،بنت،ثالث أ&#10;خالد علي حسن،ولد،ثالث أ"></textarea></div>
       <div class="btnrow"><button class="ghost" id="stbulkbtn">⬇️ استيراد الأسماء</button></div>
       <h4 class="sech">💾 نقل البيانات بين الأجهزة</h4>
       <div class="field"><label>رمز تصدير الطلاب والتقدم والإعدادات</label>
@@ -683,9 +690,15 @@ export class UI {
     $('#tclass', p).onclick = async () => { await this.classReport(); await this.teacherSetup(editId); this._fin(null); };
     $('#treport', p).onclick = async () => { await this.teacherReport(); await this.teacherSetup(editId); this._fin(null); };
     $('#stsave', p).onclick = async () => {
-      const name = $('#stname', p).value.trim();
-      if (!name) { this.toast('اكتب اسم الطالب أولًا', 'bad'); return; }
-      if (editing) { editing.name = name; editing.kind = stuKind; editing.grade = $('#stgrade', p).value.trim(); }
+      const name = cleanDisplayName($('#stname', p).value);
+      if (!isTripleName(name)) { this.toast('اكتب اسم الطالب الثلاثي كاملًا حتى يطابق ما يكتبه عند اللعب', 'bad'); return; }
+      const dup = (s.students || []).find((x) => x !== editing && normalizeArabicName(x.name) === normalizeArabicName(name));
+      if (editing) {
+        if (dup && dup.registered !== false) { this.toast('هذا الاسم موجود في القائمة أصلًا', 'bad'); return; }
+        editing.name = name; editing.kind = stuKind; editing.grade = $('#stgrade', p).value.trim(); editing.registered = true;
+      } else if (dup && dup.registered === false) {
+        dup.name = name; dup.kind = stuKind; dup.grade = $('#stgrade', p).value.trim() || dup.grade; dup.registered = true;
+      } else if (dup) { this.toast('هذا الطالب موجود في القائمة أصلًا', 'bad'); return; }
       else {
         s.students.push(emptyStudent(name, stuKind, $('#stgrade', p).value.trim()));
       }
@@ -710,11 +723,18 @@ export class UI {
       }
     };
     $('#stbulkbtn', p).onclick = async () => {
-      const list = parseStudentList($('#stbulk', p).value, kind, $('#tgrade', p).value.trim());
-      if (!list.length) { this.toast('الصق أسماء الطلاب أولًا، كل اسم في سطر', 'bad'); return; }
-      s.students.push(...list);
+      const parsed = parseStudentList($('#stbulk', p).value, kind, $('#tgrade', p).value.trim());
+      if (!parsed.length) { this.toast('الصق أسماء الطلاب الثلاثية أولًا، كل اسم في سطر', 'bad'); return; }
+      let added = 0, skipped = 0;
+      for (const st of parsed) {
+        if (!isTripleName(st.name)) { skipped++; continue; }
+        const dup = (s.students || []).find((x) => normalizeArabicName(x.name) === normalizeArabicName(st.name));
+        if (dup && dup.registered === false) { dup.kind = st.kind; dup.grade = st.grade || dup.grade; dup.registered = true; added++; }
+        else if (dup) skipped++;
+        else { s.students.push(st); added++; }
+      }
       g.persist();
-      this.toast(`استُورد ${toAr(list.length)} طالبًا ✔`, 'good');
+      this.toast(`استُورد ${toAr(added)} طالبًا ✔${skipped ? ` وتُرك ${toAr(skipped)} (مكرر أو غير ثلاثي)` : ''}`, added ? 'good' : 'bad');
       await this.teacherSetup(); this._fin(null);
     };
     $('#tcopyexp', p).onclick = () => { $('#texport', p).value = exportProgress(s); this.copyText($('#texport', p).value, 'نُسخ رمز التصدير 💾'); };
@@ -805,7 +825,7 @@ export class UI {
     const missionHeads = STAGE_ORDER.map((id) => `<th>${esc(STAGE_INFO[id].title)}</th>`).join('');
     const trs = cls.rows.map((r, i) => {
       const cells = r.rows.map((m) => `<td>${m.status === 'completed' ? '✅ أتم' : m.status === 'in-progress' ? '⏳ بدأ ولم يتم' : '⬜ لم يتم'}</td>`).join('');
-      return `<tr class="${r.done ? 'done' : 'notdone'}"><td>${toAr(i + 1)}</td><td><b>${esc(r.student.name)}</b><small>${r.student.kind === 'girl' ? 'بنت' : 'ولد'}${r.student.grade ? ' • ' + esc(r.student.grade) : ''}</small></td>
+      return `<tr class="${r.done ? 'done' : 'notdone'}"><td>${toAr(i + 1)}</td><td><b>${esc(r.student.name)}</b><small>${r.student.kind === 'girl' ? 'بنت' : 'ولد'}${r.student.grade ? ' • ' + esc(r.student.grade) : ''}${r.student.registered === false ? ' • ⚠️ غير مسجل في قائمة المعلم' : ''}</small></td>
         ${cells}<td>${toAr(r.completed)}/${toAr(STAGE_ORDER.length)}</td><td>${toAr(r.stars)}/${toAr(STAGE_ORDER.length * 3)}</td>
         <td>${toAr(r.pct)}٪</td><td>${esc(fmtDate(r.lastActivity))}</td><td><b>${r.done ? '✅ أتم' : 'لم يتم'}</b></td></tr>`;
     }).join('') || '<tr><td colspan="9">لا طلاب في القائمة بعد. أضفهم من صفحة المعلم.</td></tr>';

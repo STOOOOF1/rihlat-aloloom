@@ -18,7 +18,7 @@ import { ABORT } from './stage.js';
 import { WaterStage } from './stages_science.js';
 import { mulberry32, damp, smoothstep, toAr, clamp } from '../core/utils.js';
 import { PACK } from '../pack/config.js';
-import { DEFAULT_SETUP, normalizeSetup, setupFromSearch, emptyMission, emptyStudent, sanitizeStudent, heroTitle } from './profile.js';
+import { DEFAULT_SETUP, normalizeSetup, setupFromSearch, emptyMission, emptyStudent, sanitizeStudent, heroTitle, resolveStudentByName } from './profile.js';
 
 const STAGES = { water: WaterStage };
 const SAVE_KEY = PACK.saveKey;
@@ -75,7 +75,7 @@ export class Game {
     const st = (s.students || []).find((x) => x.id === s.activeStudentId);
     if (!st) return;
     Object.assign(st, {
-      name: s.name || st.name, kind: s.kind, diff: s.diff, stars: s.stars, pearls: s.pearls,
+      kind: s.kind, diff: s.diff, stars: s.stars, pearls: s.pearls,
       missions: s.missions, seenIntro: s.seenIntro, finale: s.finale, pos: s.pos,
     });
   }
@@ -331,30 +331,16 @@ export class Game {
     this.sky.speed = 0.06;
     const r = await this.ui.mainMenu();
     this.audio.init();
-    if (r.studentId && r.studentId !== this.save.activeStudentId) this.switchStudent(r.studentId);
+    // الاسم الثلاثي المكتوب: مطابقة مع قائمة المعلم أو ملف جديد غير مسجل.
+    const res = resolveStudentByName(this.save.students, r.name, { kind: r.kind, grade: this.save.setup.grade });
+    this.switchStudent(res.student.id);
     if (r.fresh) {
-      const keep = {
-        quality: this.save.quality, sound: this.save.sound, setup: this.save.setup,
-        students: this.save.students, activeStudentId: this.save.activeStudentId,
-      };
-      this.save = Object.assign(JSON.parse(JSON.stringify(DEF)), keep);
-      const st = this.save.students.find((x) => x.id === this.save.activeStudentId);
-      if (st) Object.assign(st, { stars: {}, pearls: [], missions: {}, seenIntro: false, finale: false, pos: null });
+      Object.assign(res.student, { stars: {}, pearls: [], missions: {}, seenIntro: false, finale: false, pos: null });
+      Object.assign(this.save, { stars: res.student.stars, pearls: res.student.pearls, missions: res.student.missions, seenIntro: false, finale: false, pos: null });
       for (const o of this.pearls) o.visible = true;
     }
-    // اسم حر: يُنشأ ملف طالب مستقل إن لم يكن مختارًا من القائمة.
-    if (!r.studentId && r.name) {
-      const found = this.save.students.find((x) => x.name === r.name && x.kind === r.kind);
-      if (found) this.switchStudent(found.id);
-      else {
-        const st = emptyStudent(r.name, r.kind, this.save.setup.grade);
-        this.save.students.push(st);
-        this.save.activeStudentId = st.id;
-        Object.assign(this.save, { stars: st.stars, pearls: st.pearls, missions: st.missions, seenIntro: false, finale: false, pos: null });
-        for (const o of this.pearls) o.visible = true;
-      }
-    }
-    this.save.name = r.name; this.save.kind = r.kind; this.save.diff = r.diff;
+    this.save.name = res.student.name; this.save.kind = res.student.kind; this.save.diff = r.diff;
+    r.kind = res.student.kind;
     this.persist();
     this.previewKind(r.kind);
     this.applySettings();

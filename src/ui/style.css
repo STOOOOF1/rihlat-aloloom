@@ -332,3 +332,6 @@
   .a4land{width:auto;padding:4mm;box-shadow:none}
   .cert.big{min-height:170mm}
 }
+
+.namehint{display:block;margin-top:4px;font-size:13px;font-weight:700;opacity:.85}
+.nameerr{display:block;margin-top:4px;font-size:14px;font-weight:900;color:#ffd45a}

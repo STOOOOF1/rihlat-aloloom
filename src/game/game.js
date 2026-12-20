@@ -7,6 +7,7 @@ import { Sky } from '../engine/sky.js';
 import { Particles, fxTime, makeMarker, makeOrb, makeLabel, nearFade } from '../engine/fx.js';
 import { World } from '../world/world.js';
 import { MissionGates, lockReason } from '../world/mission_gates.js';
+import { MissionPlay } from '../world/mission_play.js';
 import { Input } from '../core/input.js';
 import { AudioSys } from '../core/audio.js';
 import { Player } from './player.js';
@@ -159,6 +160,7 @@ export class Game {
     this.buildPearls();
     this.buildSiteMarkers();
     this.missionGates = new MissionGates(this);
+    this.missionPlay = new MissionPlay(this);
     this.applySettings();
     this.refreshWorld();
 
@@ -731,7 +733,8 @@ export class Game {
     for (const id in this.siteMarkers) { const g = this.siteMarkers[id]; if (g.visible) g.userData.m.userData.update(t); }
 
     if (this.missionGates) this.missionGates.update(dt, t);
-    if (this.mode === 'free') this.updateFree();
+    const inWorldMission = this.missionPlay && this.missionPlay.update(dt, t);
+    if (this.mode === 'free' && !inWorldMission) this.updateFree();
     ui.setFlight(this.mode === 'free', this.player.flying);
     if ((this.mode === 'free' || this.mode === 'stage') && !ui.busy && !this.cine) {
       if (input.take('pause')) this.openPause();

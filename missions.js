@@ -199,7 +199,7 @@
           alert('هذه المهمة مقفلة بعد. أتم أولًا: ' + need);
           return;
         }
-        renderIntro(m);
+        close(); if (window.ALOLOOM_GATES) window.ALOLOOM_GATES.teleport(m.id); playMission(m, [0,1,2].indexOf(s.diff) >= 0 ? s.diff : 0);
       };
     });
   }
@@ -220,7 +220,7 @@
       '<h3>اختر مستوى الصعوبة</h3><div class="lvlrow">' +
       m.levels.map(function (l, i) { return '<button class="lvl' + (i === diff ? ' sel' : '') + '" data-diff="' + i + '">' + esc(l.name) + '</button>'; }).join('') +
       '</div><p class="sub" id="mzDiffDesc">' + esc(m.levels[diff] ? m.levels[diff].desc : '') + '</p>' +
-      '<div class="lvlrow"><button id="mzPlay">▶ ابدأ المهمة</button>' +
+      '<div class="lvlrow"><button id="mzPlay">▶ ابدأ المهمة داخل الجزيرة</button>' +
       '<button class="ghost" id="mzGate">📍 انتقل إلى بوابة المهمة في الجزيرة</button>' +
       '<button class="ghost" id="mzBack">رجوع للمهام</button></div></div>';
     body.querySelectorAll('[data-diff]').forEach(function (b) {
@@ -231,7 +231,7 @@
       };
     });
     body.querySelector('#mzBack').onclick = renderBoard;
-    body.querySelector('#mzPlay').onclick = function () { playMission(m, diff); };
+    body.querySelector('#mzPlay').onclick = function () { close(); if (window.ALOLOOM_GATES) window.ALOLOOM_GATES.teleport(m.id); playMission(m, diff); };
     body.querySelector('#mzGate').onclick = function () {
       close();
       if (window.ALOLOOM_GATES) window.ALOLOOM_GATES.teleport(m.id);
@@ -263,49 +263,25 @@
     st.diff = diff; save(data);
 
     function renderItem() {
-      if (idx >= items.length) return renderQuiz();
-      var item = items[idx], wrong = 0, counted = false;
-      root.innerHTML = header(m.icon + ' ' + esc(m.title), 'العنصر ' + (idx + 1) + ' من ' + items.length + ' • ' + esc(m.mechanic));
-      bindClose();
-      var body = root.querySelector('#mzBody');
-      var opts = optionsFor(m, item, optCount);
-      body.innerHTML = '<div class="panel" style="--uc:' + u.c1 + '">' +
-        '<div class="bar" style="--uc:' + u.c1 + '"><i style="width:' + Math.round(idx / items.length * 100) + '%"></i></div>' +
-        (item.group ? '<div class="group">' + esc(item.group) + '</div>' : '') +
-        '<p class="prompt">' + esc(item.prompt) + '</p><div class="opts">' +
-        opts.map(function (o) { return '<button class="opt" data-opt="' + esc(o) + '">' + esc(o) + '</button>'; }).join('') +
-        '</div><div class="feed" id="mzFeed"></div></div>';
-      var feed = body.querySelector('#mzFeed');
-      body.querySelectorAll('.opt').forEach(function (b) {
-        b.onclick = function () {
-          if (b.disabled) return;
-          if (b.dataset.opt === item.answer) {
-            b.classList.add('good');
-            if (!counted && wrong === 0) firstTry += 1;
-            if (wrong >= 3) assisted += 1;
-            var praise = m.praise.length ? m.praise[Math.floor(Math.random() * m.praise.length)] : 'أحسنت!';
-            feed.className = 'feed show ok'; feed.textContent = '🌟 ' + praise;
-            body.querySelectorAll('.opt').forEach(function (x) { x.disabled = true; });
-            setTimeout(function () { idx += 1; renderItem(); }, 850);
-          } else {
-            wrong += 1; mistakes += 1; b.classList.add('bad'); b.disabled = true;
-            var hint = m.hints[Math.min(2, wrong - 1)] || 'فكّر مرة أخرى بهدوء.';
-            feed.className = 'feed show no';
-            feed.textContent = '💡 تلميح ' + Math.min(3, wrong) + ': ' + hint;
-            if (wrong === 2) { /* تلميح بصري: يبقى خياران */
-              var alive = Array.prototype.filter.call(body.querySelectorAll('.opt'), function (x) { return !x.disabled; });
-              alive.filter(function (x) { return x.dataset.opt !== item.answer; }).slice(1)
-                .forEach(function (x) { x.disabled = true; x.style.opacity = '.35'; });
-            }
-            if (wrong >= 3) {
-              body.querySelectorAll('.opt').forEach(function (x) {
-                if (x.dataset.opt === item.answer) { x.disabled = false; x.classList.add('reveal'); }
-              });
-              feed.textContent += ' — الإجابة الصحيحة مضاءة، اخترها بنفسك لتكمل.';
-            }
-          }
-        };
+      /* اللعب الحقيقي داخل عالم الجزيرة: مجسمات حول بوابة المهمة،
+         واللاعب يمشي ويطير بينها. لا بطاقات اختيارات خارج العالم. */
+      if (!window.ALOLOOM_WORLD_MISSION) {
+        alert('محرك لعب العالم لم يُحمّل بعد، أعد تحميل الصفحة.');
+        return;
+      }
+      close();
+      var ok = window.ALOLOOM_WORLD_MISSION.start({
+        mission: m, items: items,
+        optionsFor: function (item) { return optionsFor(m, item, optCount); },
+        onDone: function (stats) {
+          firstTry = stats.firstTry; mistakes = stats.mistakes; assisted = stats.assisted;
+          root = document.createElement('div'); root.id = 'mz'; root.setAttribute('dir', 'rtl');
+          document.body.appendChild(root);
+          renderQuiz();
+        },
+        onCancel: function () { /* عودة للبوابة دون ضياع تقدم سابق */ }
       });
+      if (!ok) alert('تعذر بدء المهمة في العالم، أعد المحاولة من بوابتها.');
     }
 
     function renderQuiz() {
@@ -386,7 +362,7 @@
         '<button class="ghost" id="mzBoard">🎯 كل المهام</button>' +
         '<button class="ghost" id="mzAgain">↻ إعادة المهمة</button></div></div>';
       root.querySelector('#mzBoard').onclick = renderBoard;
-      root.querySelector('#mzAgain').onclick = function () { renderIntro(m); };
+      root.querySelector('#mzAgain').onclick = function () { close(); if (window.ALOLOOM_GATES) window.ALOLOOM_GATES.teleport(m.id); playMission(m, diff); };
     }
     renderItem();
   }
@@ -405,9 +381,7 @@
       return false;
     }
     close();
-    root = document.createElement('div'); root.id = 'mz'; root.setAttribute('dir', 'rtl');
-    document.body.appendChild(root);
-    renderIntro(m);
+    playMission(m, [0, 1, 2].indexOf(st.diff) >= 0 ? st.diff : 0);
     return true;
   }
   window.ALOLOOM_MISSIONS_ENGINE = { missions: MISSIONS, unlock: UNLOCK, isUnlocked: isUnlocked, open: open, openMission: openMission };

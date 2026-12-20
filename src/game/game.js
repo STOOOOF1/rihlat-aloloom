@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from '../engine/sky.js';
 import { Particles, fxTime, makeMarker, makeOrb, makeLabel, nearFade } from '../engine/fx.js';
 import { World } from '../world/world.js';
+import { MissionGates, lockReason } from '../world/mission_gates.js';
 import { Input } from '../core/input.js';
 import { AudioSys } from '../core/audio.js';
 import { Player } from './player.js';
@@ -157,6 +158,7 @@ export class Game {
 
     this.buildPearls();
     this.buildSiteMarkers();
+    this.missionGates = new MissionGates(this);
     this.applySettings();
     this.refreshWorld();
 
@@ -619,6 +621,30 @@ export class Game {
   // ───────────────────────── frame ─────────────────────────
   updateFree() {
     const p = this.player.pos;
+    // بوابات مهام المنهج الست عشرة داخل الجزيرة
+    const gate = this.missionGates && this.missionGates.nearest;
+    if (gate) {
+      const site = gate.site;
+      if (gate.state === 'locked') {
+        const data = (() => { try { return JSON.parse(localStorage.getItem('rihlat-aloloom-v1') || 'null') || {}; } catch { return {}; } })();
+        const st = (data.students || []).find((x) => x.id === data.activeStudentId) || null;
+        this.ui.setPrompt(`🔒 ${site.icon} ${site.title} — ${lockReason(st, site.id)}`, true);
+      } else {
+        this.ui.setPrompt(`${site.icon} ${gate.state === 'done' ? 'أعد المهمة' : 'ابدأ المهمة'}: ${site.title}${gate.stars ? ' ' + '★'.repeat(gate.stars) : ''} — ${this.input.isTouch ? 'المس زر التفاعل' : 'اضغط E'}`);
+        if (!this.ui.busy && this.input.take('interact') && window.ALOLOOM_MISSIONS_ENGINE) {
+          window.ALOLOOM_MISSIONS_ENGINE.openMission(site.id);
+        }
+      }
+    }
+    if (gate) {
+      const nextGate = this.missionGates.nextTarget();
+      if (nextGate) {
+        this.ui.setObjective(`المهمة التالية: ${nextGate.icon} ${nextGate.title}`,
+          `اذهب إلى بوابتها في «${nextGate.zone}» — اتبع السهم الذهبي، أو افتح «مهامي ١٦» وانتقل إليها`);
+        this.navTarget = { x: nextGate.x, z: nextGate.z };
+      }
+      return;
+    }
     let best = null, bd = 4.4;
     for (const id of STAGE_ORDER) {
       const s = STAGE_SITES[id], d = Math.hypot(p.x - s.x, p.z - s.z);
@@ -643,6 +669,12 @@ export class Game {
     } else {
       this.ui.setObjective(`أتممتَ ${PACK.title}! 🌟`, 'تجوّل واجمع لآلئ المعرفة وأعد المراحل لتجمع النجوم');
       this.navTarget = null;
+    }
+    const nextGate = this.missionGates && this.missionGates.nextTarget();
+    if (nextGate) {
+      this.ui.setObjective(`المهمة التالية: ${nextGate.icon} ${nextGate.title}`,
+        `اذهب إلى بوابتها في «${nextGate.zone}» — اتبع السهم الذهبي، أو افتح «مهامي ١٦» وانتقل إليها`);
+      this.navTarget = { x: nextGate.x, z: nextGate.z };
     }
   }
 
@@ -698,6 +730,7 @@ export class Game {
     this.updateLantern(dt, t);
     for (const id in this.siteMarkers) { const g = this.siteMarkers[id]; if (g.visible) g.userData.m.userData.update(t); }
 
+    if (this.missionGates) this.missionGates.update(dt, t);
     if (this.mode === 'free') this.updateFree();
     ui.setFlight(this.mode === 'free', this.player.flying);
     if ((this.mode === 'free' || this.mode === 'stage') && !ui.busy && !this.cine) {

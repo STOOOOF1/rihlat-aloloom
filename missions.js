@@ -220,7 +220,9 @@
       '<h3>اختر مستوى الصعوبة</h3><div class="lvlrow">' +
       m.levels.map(function (l, i) { return '<button class="lvl' + (i === diff ? ' sel' : '') + '" data-diff="' + i + '">' + esc(l.name) + '</button>'; }).join('') +
       '</div><p class="sub" id="mzDiffDesc">' + esc(m.levels[diff] ? m.levels[diff].desc : '') + '</p>' +
-      '<div class="lvlrow"><button id="mzPlay">▶ ابدأ المهمة</button><button class="ghost" id="mzBack">رجوع للمهام</button></div></div>';
+      '<div class="lvlrow"><button id="mzPlay">▶ ابدأ المهمة</button>' +
+      '<button class="ghost" id="mzGate">📍 انتقل إلى بوابة المهمة في الجزيرة</button>' +
+      '<button class="ghost" id="mzBack">رجوع للمهام</button></div></div>';
     body.querySelectorAll('[data-diff]').forEach(function (b) {
       b.onclick = function () {
         diff = +b.dataset.diff;
@@ -230,6 +232,10 @@
     });
     body.querySelector('#mzBack').onclick = renderBoard;
     body.querySelector('#mzPlay').onclick = function () { playMission(m, diff); };
+    body.querySelector('#mzGate').onclick = function () {
+      close();
+      if (window.ALOLOOM_GATES) window.ALOLOOM_GATES.teleport(m.id);
+    };
   }
 
   function optionsFor(m, item, count) {
@@ -388,5 +394,21 @@
   /* ترحيل صامت عند فتح الصفحة */
   var d0 = load(), s0 = activeStudent(d0);
   if (s0) save(d0);
-  window.ALOLOOM_MISSIONS_ENGINE = { missions: MISSIONS, unlock: UNLOCK, isUnlocked: isUnlocked, open: open };
+  function openMission(id) {
+    var m = BY_ID[id]; if (!m) return false;
+    var data = load(), st = activeStudent(data);
+    if (!st || !isTriple(st.name)) { open(); return false; }
+    if (!isUnlocked(data, st, id)) {
+      var need = (UNLOCK[id] || []).filter(function (x) { return !completed(st, x); })
+        .map(function (x) { return BY_ID[x].title; }).join('، ');
+      alert('هذه المهمة مقفلة بعد. أتم أولًا: ' + need);
+      return false;
+    }
+    close();
+    root = document.createElement('div'); root.id = 'mz'; root.setAttribute('dir', 'rtl');
+    document.body.appendChild(root);
+    renderIntro(m);
+    return true;
+  }
+  window.ALOLOOM_MISSIONS_ENGINE = { missions: MISSIONS, unlock: UNLOCK, isUnlocked: isUnlocked, open: open, openMission: openMission };
 })();

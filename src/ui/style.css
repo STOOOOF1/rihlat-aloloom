@@ -291,6 +291,7 @@
 .missionrow.soon{opacity:.75}
 .missionrow button{padding:5px 12px;border-radius:10px;font-weight:900;font-size:12px;background:linear-gradient(180deg,#f6d06a,#e0a52e);color:#3a2600!important;border:1.5px solid #fff3c4}
 .ghost.small{padding:5px 12px;font-size:13px}
+.portal-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;font-size:13px;opacity:.85}
 
 /* A4 previews: report portrait, class/cert landscape */
 .a4,.a4land{font-family:"Cairo",sans-serif;background:#fff;color:#17303f;margin:0 auto;box-shadow:0 10px 34px rgba(0,0,0,.45);print-color-adjust:exact;-webkit-print-color-adjust:exact}

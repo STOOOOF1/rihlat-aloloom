@@ -400,8 +400,6 @@ export class Game {
     if (r === 'map') return this.openMap();
     if (r === 'journal') return this.ui.journal();
     if (r === 'missions') { await this.openMissions(); return; }
-    if (r === 'report') { await this.ui.teacherReport(); return; }
-    if (r === 'teacher') { await this.ui.teacherSetup(); this.persist(); this.previewKind(this.save.kind); return; }
     if (r === 'settings') { await this.ui.settings(); this.persist(); return; }
     if (r === 'how') return this.ui.howTo();
     if (r === 'menu') {

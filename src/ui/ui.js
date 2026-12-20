@@ -432,7 +432,7 @@ export class UI {
         <div class="field"><label>مستوى الصعوبة</label><div class="seg" id="pdiff">
           <button data-v="0">مبتدئ<small>٥ – ٧ سنوات</small></button><button data-v="1">متوسط<small>٨ – ١٠ سنوات</small></button><button data-v="2">متقدّم<small>١١ سنة فأكثر</small></button></div></div>
         <button class="primary big" id="mstart">${has ? 'متابعة الرحلة ◀' : 'ابدأ الرحلة ◀'}</button>
-        <div class="mrow"><button class="ghost" id="mteacher">👩‍🏫 صفحة المعلم</button><button class="ghost" id="mmissions">🎯 مهامي</button><button class="ghost" id="mreport">📋 تقرير المعلم</button></div>
+        <div class="mrow"><button class="ghost" id="mmissions">🎯 مهامي</button><a class="ghost portal-link" href="teacher.html" target="_blank" rel="noopener">بوابة المعلم</a></div>
         <div class="mrow">${PACK.features.recite ? '<button class="ghost" id="mrecite">ركن التسميع</button>' : ''}<button class="ghost" id="mhow">كيف ألعب؟</button><button class="ghost" id="mset">الإعدادات</button>${has ? '<button class="ghost danger" id="mreset">بداية جديدة</button>' : ''}</div>`, 'menu');
       let kind = s.kind || 'boy', diff = s.diff ?? 0;
       const seg = (id, get, set) => {
@@ -463,9 +463,7 @@ export class UI {
       $('#mstart', p).onclick = () => out(false);
       const mr = $('#mrecite', p); if (mr) mr.onclick = () => this.openRecitation();
       const reopen = async (fn) => { const typed = $('#pname', p).value; s.kind = kind; s.diff = diff; await fn(); resolve(await this.mainMenu(typed)); };
-      $('#mteacher', p).onclick = () => reopen(() => this.teacherSetup());
       $('#mmissions', p).onclick = () => reopen(() => this.missions(false));
-      $('#mreport', p).onclick = () => reopen(() => this.teacherReport());
       $('#mhow', p).onclick = async () => { const typed = $('#pname', p).value; await this.howTo(); resolve(await this.mainMenu(typed)); };
       $('#mset', p).onclick = async () => { const typed = $('#pname', p).value; s.kind = kind; s.diff = diff; await this.settings(); resolve(await this.mainMenu(typed)); };
       const rs = $('#mreset', p);
@@ -501,7 +499,7 @@ export class UI {
       <div class="field"><label>جودة الرسوم</label><div class="seg" data-key="quality"><button data-v="0">منخفضة</button><button data-v="1">متوسطة</button><button data-v="2">عالية</button></div></div>
       <div class="field"><label>الصوت</label><div class="seg" data-key="sound"><button data-v="1">مفعَّل 🔊</button><button data-v="0">صامت 🔇</button></div></div>
       <div class="field"><label>مستوى الصعوبة</label><div class="seg" data-key="diff"><button data-v="0">مبتدئ</button><button data-v="1">متوسط</button><button data-v="2">متقدّم</button></div></div>
-      <div class="btnrow"><button class="ghost" id="steacher">👩‍🏫 صفحة المعلم</button><button class="ghost" id="smissions">🎯 مهامي</button><button class="ghost" id="sreport">📋 تقرير المعلم</button></div>
+      <div class="btnrow"><button class="ghost" id="smissions">🎯 مهامي</button><a class="ghost portal-link" href="teacher.html" target="_blank" rel="noopener">بوابة المعلم</a></div>
       <div class="btnrow"><button class="primary" id="sok">حفظ ✔</button></div>`);
     const p = this.panel;
     const get = { quality: () => s.quality, sound: () => (s.sound ? 1 : 0), diff: () => s.diff };
@@ -517,9 +515,7 @@ export class UI {
     });
     $('#sok', p).onclick = () => this._fin(null);
     const sub = (fn) => async () => { await fn(); await this.settings(); this._fin(null); };
-    $('#steacher', p).onclick = sub(() => this.teacherSetup());
     $('#smissions', p).onclick = sub(() => this.missions(false));
-    $('#sreport', p).onclick = sub(() => this.teacherReport());
     return pr;
   }
 
@@ -530,8 +526,6 @@ export class UI {
       <button class="ghost" data-a="map">🗺️ الخريطة والمهام</button>
       <button class="ghost" data-a="journal">📖 كتاب المعرفة</button>
       <button class="ghost" data-a="missions">🎯 مهامي وتقدّمي</button>
-      <button class="ghost" data-a="report">📋 تقرير المعلم</button>
-      <button class="ghost" data-a="teacher">👩‍🏫 صفحة المعلم</button>
       ${PACK.features.recite ? '<button class="ghost" data-a="recite">ركن التسميع</button>' : ''}
       <button class="ghost" data-a="settings">⚙️ الإعدادات</button>
       <button class="ghost" data-a="how">❔ كيف ألعب؟</button>
@@ -730,11 +724,9 @@ export class UI {
       <p class="hint">${esc(s.name || heroTitle(s.kind))} • أتممتَ ${toAr(sum.completed)} من ${toAr(STAGE_ORDER.length)} مهمة • النسبة العامة ${toAr(sum.pct)}٪ (${sum.grade}) • لآلئ المعرفة ${toAr(s.pearls.length)}/${toAr(PEARLS.length)}</p>
       <div class="stlist">${rows}
       <div class="missionrow soon"><span>🧭</span><span class="tt"><b>مهام قادمة</b><small>المرصد • مختبر المواد • حديقة الحياة • وادي الأرض • حديقة الفيزياء — تُفتح مع منهجك قريبًا</small></span><span class="lvl">قريبًا</span></div></div>
-      <div class="btnrow"><button class="ghost" id="mrep">📋 تقرير المعلم</button><button class="ghost" id="mteach">👩‍🏫 صفحة المعلم</button></div>`, 'wide');
+      <div class="btnrow"><a class="ghost portal-link" href="teacher.html" target="_blank" rel="noopener">بوابة المعلم</a></div>`, 'wide');
     const p = this.panel;
     p.querySelector('.stlist').onclick = (e) => { const b = e.target.closest('button[data-go]'); if (b) this._fin(b.dataset.go); };
-    $('#mrep', p).onclick = async () => { await this.teacherReport(); this._fin(null); };
-    $('#mteach', p).onclick = async () => { await this.teacherSetup(); this._fin(null); };
     return pr;
   }
 

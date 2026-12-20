@@ -5,6 +5,7 @@ export const DEFAULT_SETUP = {
   curriculum: 'منهج العلوم',
   grade: 'الصف الثالث الابتدائي',
   school: '',
+  principal: '',
   teacher: '',
   teacherTitle: 'الأستاذ', // الأستاذ | الأستاذة
   studentKind: 'boy', // boy | girl — الافتراضي، ويبقى للطالب تغيير شخصيته
@@ -18,11 +19,19 @@ export function normalizeSetup(raw = {}) {
     curriculum: clean(s.curriculum) || DEFAULT_SETUP.curriculum,
     grade: clean(s.grade),
     school: clean(s.school),
+    principal: clean(s.principal, 60),
     teacher: clean(s.teacher, 60),
     teacherTitle: s.teacherTitle === 'الأستاذة' ? 'الأستاذة' : 'الأستاذ',
     studentKind: s.studentKind === 'girl' ? 'girl' : 'boy',
   };
 }
+
+export function principalLabel(setup) {
+  const s = normalizeSetup(setup);
+  return s.principal ? `مدير المدرسة: ${s.principal}` : 'مدير المدرسة';
+}
+// رقم فتح صفحة المعلم فقط؛ الطالب بلا أي رقم سري.
+export function checkTeacherPin(pin) { return String(pin ?? '').trim() === '1122'; }
 
 export function teacherLabel(setup) {
   const s = normalizeSetup(setup);
@@ -36,11 +45,12 @@ export function wellDone(kind) { return kind === 'girl' ? 'أحسنتِ' : 'أح
 /** معاملات رابط التخصيص: curriculum, grade, school, teacher, tt=m|f, kind=boy|girl */
 export function setupFromSearch(search) {
   const q = new URLSearchParams(String(search || '').replace(/^\?/, ''));
-  if (![...q.keys()].some((k) => ['curriculum', 'grade', 'school', 'teacher', 'tt', 'kind'].includes(k))) return null;
+  if (![...q.keys()].some((k) => ['curriculum', 'grade', 'school', 'principal', 'teacher', 'tt', 'kind'].includes(k))) return null;
   return normalizeSetup({
     curriculum: q.get('curriculum') || DEFAULT_SETUP.curriculum,
     grade: q.get('grade') || '',
     school: q.get('school') || '',
+    principal: q.get('principal') || '',
     teacher: q.get('teacher') || '',
     teacherTitle: q.get('tt') === 'f' ? 'الأستاذة' : 'الأستاذ',
     studentKind: q.get('kind') === 'girl' ? 'girl' : 'boy',
@@ -53,7 +63,7 @@ export function buildSetupUrl(base, setup) {
   u.search = '';
   u.hash = '';
   const q = new URLSearchParams({
-    curriculum: s.curriculum, grade: s.grade, school: s.school, teacher: s.teacher,
+    curriculum: s.curriculum, grade: s.grade, school: s.school, principal: s.principal, teacher: s.teacher,
     tt: s.teacherTitle === 'الأستاذة' ? 'f' : 'm', kind: s.studentKind,
   });
   for (const [k, v] of [...q.entries()]) if (!v) q.delete(k);
@@ -287,8 +297,8 @@ export function resolveStudentByName(students, name, { kind = 'boy', grade = '' 
     }
     return { student: registered, registered: true, created: false };
   }
-  if (matches[0]) return { student: matches[0], registered: false, created: false };
-  const st = emptyStudent(display, kind, grade, false);
+  if (matches[0]) return { student: matches[0], registered: true, created: false };
+  const st = emptyStudent(display, kind, grade, true);
   students.push(st);
   return { student: st, registered: false, created: true };
 }

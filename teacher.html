@@ -318,16 +318,16 @@ if (typeof document !== 'undefined') {
   function printCertificate(x, setup) {
     var done = x.sum.rows.filter(function (r) { return r.status === 'completed'; });
     var r = done[done.length - 1];
-    var stars = '★'.repeat(Math.min(3, r.rec.stars || 0)) + '☆'.repeat(3 - Math.min(3, r.rec.stars || 0));
-    printDoc(
-      '<div class="cert"><div class="eyebrow" style="color:#0e7c7b">رحلة العلوم — جزيرة الاكتشاف</div>' +
-      '<h1>شهادة تهنئة</h1><p>تُمنح هذه الشهادة إلى ' + (x.st.kind === 'girl' ? 'بطلة' : 'بطل') + ' الاكتشاف</p>' +
-      '<div class="name">' + esc(x.st.name) + '</div>' +
-      '<p>لإتمامه مهمة <b>' + esc(MISSION_NAMES[r.id] || r.id) + '</b> بنجاح' + (setup.curriculum ? ' في ' + esc(setup.curriculum) : '') + (setup.grade ? ' — ' + esc(setup.grade) : '') + '</p>' +
-      '<div class="stars">' + stars + '</div>' +
-      '<p>' + esc(setup.school || '') + '</p>' +
-      '<div class="rep-sign"><span>مع تحيات ' + esc(teacherLabel(setup)) + '</span><span>' + esc(principalLabel(setup)) + '</span><span>التاريخ: ' + esc(fmtDate(Date.now())) + '</span></div></div>',
-      'landscape');
+    var icons = { water: '💧' };
+    var q = new URLSearchParams({
+      school: setup.school || '', icon: icons[r.id] || '🧭', student: x.st.name || '',
+      stage: MISSION_NAMES[r.id] || r.id, curriculum: setup.curriculum || '', grade: setup.grade || '',
+      stars: String(Math.min(3, r.rec.stars || 0)), teacherTitle: setup.teacherTitle || '',
+      teacher: setup.teacher || '', principal: setup.principal || '',
+      kind: x.st.kind === 'girl' ? 'girl' : 'boy',
+      ts: String(r.rec.completedAt || r.rec.lastPlayedAt || Date.now())
+    });
+    window.open(new URL('certificate.html?' + q.toString(), location.href).href, '_blank');
   }
 
   var copyText = function (text, msgEl, ok) {

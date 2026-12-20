@@ -1,0 +1,47 @@
+/* certificate.css — شهادة A4 أفقية، RTL، خط Tajawal على الشاشة وفي الطباعة */
+#certificate {
+  position: fixed; inset: 0; z-index: 80; overflow: auto;
+  background: rgba(29, 53, 87, .55); padding: 18px; direction: rtl;
+  font-family: "Tajawal", "Noto Kufi Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+#certificate[hidden] { display: none; }
+.cert-actions { display: flex; gap: 10px; justify-content: center; margin-bottom: 12px; }
+.cert-page {
+  width: 297mm; height: 210mm; max-width: 100%; margin: 0 auto; background: #fffdf6;
+  box-shadow: 0 10px 40px rgba(0,0,0,.25); display: flex; flex-direction: column; position: relative;
+  aspect-ratio: 297 / 210; box-sizing: border-box; overflow: hidden;
+}
+.cert-band { width: 100%; height: 14mm; display: block; background: #1d3557; }
+.cert-inner {
+  flex: 1; margin: 7mm 12mm; border: 3px double #b08968; border-radius: 14px; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4mm 26mm;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(242,193,78,.08), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(176,137,104,.05) 0 10px, transparent 10px 20px);
+}
+.orn { position: absolute; width: 28mm; height: 28mm; }
+.orn.tl { top: 3mm; right: 3mm; } .orn.tr { top: 3mm; left: 3mm; }
+.orn.bl { bottom: 3mm; right: 3mm; } .orn.br { bottom: 3mm; left: 3mm; }
+.cert-brand { margin: 0; color: #2a9d8f; font-weight: 700; font-size: 15pt; }
+.cert-title { margin: 1mm 0 3mm; font-size: 34pt; color: #1d3557; font-weight: 800; letter-spacing: 0; }
+.cert-line { margin: 1mm 0; font-size: 14pt; color: #495057; }
+.cert-name { margin: 1mm 0 2mm; font-size: 28pt; font-weight: 800; color: #9b2226; border-bottom: 2px dotted #b08968; padding: 0 12mm 1mm; }
+.cert-mission { margin: 1mm 0; font-size: 20pt; font-weight: 800; color: #1d3557; }
+.cert-lesson { margin: 1mm 0 2mm; font-size: 12pt; color: #495057; }
+.cert-stars { margin: 1mm 0 3mm; font-size: 30pt; line-height: 1; }
+.cert-stars .on { color: #f2c14e; } .cert-stars .off { color: #dee2e6; }
+.cert-stars small { display: block; font-size: 11pt; color: #6c757d; margin-top: 1mm; }
+.cert-foot { display: flex; gap: 12mm; justify-content: center; width: 100%; font-size: 11pt; }
+.cert-foot div { display: flex; flex-direction: column; gap: 1mm; min-width: 50mm; }
+.cert-foot span { color: #6c757d; }
+.cert-foot b { color: #1d3557; }
+
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html, body { background: #fff !important; }
+  body.cert-open > *:not(#certificate) { display: none !important; }
+  #certificate { position: static; background: none; padding: 0; overflow: visible; }
+  .no-print { display: none !important; }
+  .cert-page { box-shadow: none; width: 297mm; height: 210mm; max-width: none; page-break-after: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cert-band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

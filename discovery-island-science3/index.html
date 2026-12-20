@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>رحلة العلوم — جزيرة الاكتشاف | علوم الصف الثالث (الجزء الثاني)</title>
+  <meta name="description" content="لعبة تعليمية ثلاثية الأبعاد لمقرر العلوم للصف الثالث الابتدائي — الجزء الثاني: الطقس والمناخ، المادة، الشغل والطاقة.">
+  <meta name="theme-color" content="#1d3557">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/certificate.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%234cc9f0'/%3E%3Cellipse cx='32' cy='40' rx='22' ry='10' fill='%2395d5b2'/%3E%3Cpolygon points='32,10 38,32 26,32' fill='%23f2c14e'/%3E%3C/svg%3E">
+</head>
+<body data-screen="loading">
+  <div id="loading" class="loading" role="status">⏳ جارٍ تحميل جزيرة الاكتشاف…</div>
+
+  <!-- شاشة الدخول: الاسم الثلاثي فقط -->
+  <main id="login" class="login" hidden>
+    <div class="login-card card">
+      <svg class="login-art" viewBox="0 0 220 120" aria-hidden="true">
+        <ellipse cx="110" cy="100" rx="100" ry="16" fill="#4cc9f0"/>
+        <ellipse cx="110" cy="92" rx="80" ry="18" fill="#95d5b2"/>
+        <rect x="104" y="30" width="12" height="60" fill="#fff" stroke="#e63946" stroke-width="2"/>
+        <rect x="100" y="22" width="20" height="10" fill="#ffd166"/><polygon points="98,22 122,22 110,10" fill="#1d3557"/>
+        <circle cx="60" cy="78" r="10" fill="#52b788"/><rect x="58" y="80" width="4" height="12" fill="#8d6e63"/>
+        <circle cx="160" cy="76" r="12" fill="#52b788"/><rect x="158" y="80" width="4" height="12" fill="#8d6e63"/>
+        <circle cx="40" cy="26" r="10" fill="#ffd166"/>
+      </svg>
+      <h1>رحلة العلوم<br><span>جزيرة الاكتشاف</span></h1>
+      <p class="sub">العلوم — الصف الثالث الابتدائي — الجزء الثاني</p>
+      <form id="login-form" autocomplete="off" novalidate>
+        <label for="student-name">اكتب اسمك الثلاثي</label>
+        <input id="student-name" name="student-name" type="text" required placeholder="مثال: سارة أحمد علي" maxlength="60">
+        <p id="login-msg" class="err" aria-live="polite"></p>
+        <button class="btn primary big" type="submit">ابدأ الرحلة 🚀</button>
+      </form>
+      <div class="login-tools">
+        <button id="btn-teacher-login" class="btn ghost small" type="button">📋 لوحة المعلم</button>
+        <label class="btn ghost small file-btn">📂 استيراد تقدّمي<input id="import-student" type="file" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="note">يُحفظ تقدّمك على هذا الجهاز. يمكنك حفظه في ملف من زر «حفظ تقدّمي» داخل اللعبة.</p>
+    </div>
+  </main>
+
+  <!-- شاشة اللعب -->
+  <div id="game" class="game" hidden>
+    <canvas id="world" aria-label="جزيرة الاكتشاف ثلاثية الأبعاد"></canvas>
+    <div id="flight-clouds" class="flight-clouds" aria-hidden="true"></div>
+    <p id="webgl-msg" class="webgl-msg" hidden>متصفحك لا يدعم الرسوم ثلاثية الأبعاد (WebGL). يمكنك اللعب من زر «الخريطة» لفتح المهام.</p>
+
+    <header class="hud" role="banner">
+      <div class="hud-who"><span class="avatar" aria-hidden="true">🧭</span><b id="hud-name"></b></div>
+      <div class="hud-score"><span id="hud-stars"></span><span id="hud-done"></span></div>
+      <nav class="hud-btns" aria-label="أدوات">
+        <button id="btn-map" class="btn hudb" type="button" title="الخريطة (M)">🗺️ الخريطة</button>
+        <button id="btn-help" class="btn hudb" type="button" title="التعليمات">❔</button>
+        <button id="btn-sound" class="btn hudb" type="button" title="الصوت" aria-pressed="true">🔊</button>
+        <button id="btn-save" class="btn hudb" type="button" title="حفظ تقدّمي في ملف">💾</button>
+        <button id="btn-teacher" class="btn hudb" type="button" title="لوحة المعلم">📋</button>
+        <button id="btn-logout" class="btn hudb" type="button" title="خروج">🚪</button>
+        <button id="btn-abort" class="btn hudb warn" type="button" hidden>✖ إنهاء المهمة</button>
+      </nav>
+    </header>
+
+    <div id="task-hud" class="task-hud" hidden aria-live="polite"></div>
+    <div id="compass" class="compass" hidden aria-hidden="true"><i>⬆</i><b></b></div>
+    <div id="interact-prompt" class="interact-prompt" hidden><span></span></div>
+
+    <div class="touch" aria-label="أدوات اللمس">
+      <div id="joystick" class="joystick" aria-label="عصا المشي"><i></i></div>
+      <div class="touch-btns">
+        <button id="btn-act" class="tbtn act" type="button">⭕ تفاعل</button>
+        <button id="btn-fly" class="tbtn" type="button" aria-pressed="false">🌬️ طيران</button>
+        <button id="btn-up" class="tbtn small" type="button" aria-label="ارتفاع">⬆</button>
+        <button id="btn-down" class="tbtn small" type="button" aria-label="نزول">⬇</button>
+      </div>
+    </div>
+    <p class="keys-help">W/↑ مشي — A/D التفات — F أو المسافة مرتين: طيران — E تفاعل — M الخريطة</p>
+  </div>
+
+  <!-- لوحة المهام والبطاقات -->
+  <section id="panel" class="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <div class="panel-card">
+      <div class="panel-head">
+        <div><h2 id="panel-title" class="panel-title"></h2><p class="panel-sub"></p></div>
+        <button class="panel-close btn ghost small" type="button" aria-label="إغلاق">✖</button>
+      </div>
+      <div class="panel-body"></div>
+    </div>
+  </section>
+
+  <section id="teacher" class="teacher" hidden></section>
+  <section id="certificate" hidden></section>
+  <div id="toast" class="toast" hidden role="status"></div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio-sfx.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/world3d.js"></script>
+  <script src="js/mechanics/observe-record.js"></script>
+  <script src="js/mechanics/motion-gates.js"></script>
+  <script src="js/mechanics/sequence-order.js"></script>
+  <script src="js/mechanics/flight-explore.js"></script>
+  <script src="js/mechanics/gentle-race.js"></script>
+  <script src="js/mechanics/single-var-lab.js"></script>
+  <script src="js/mechanics/collect-classify.js"></script>
+  <script src="js/mechanics/match-pairs.js"></script>
+  <script src="js/mechanics/route-deliver.js"></script>
+  <script src="js/mechanics/build-assemble.js"></script>
+  <script src="js/quiz-engine.js"></script>
+  <script src="js/certificate.js"></script>
+  <script src="js/teacher-dashboard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
